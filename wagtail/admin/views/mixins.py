@@ -15,6 +15,7 @@ from django.utils.functional import cached_property
 from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 
+from wagtail.admin.ui.tables import Column
 from wagtail.admin.widgets.button import Button
 from wagtail.coreutils import multigetattr
 
@@ -136,7 +137,7 @@ class SpreadsheetExportMixin:
     FORMAT_CSV = "csv"
     FORMATS = (FORMAT_XLSX, FORMAT_CSV)
 
-    # A list of fields or callables (without arguments) to export from each item in the queryset (dotted paths allowed)
+    # Column instances or names of fields or methods to export (dotted paths allowed).
     list_export = []
     # A dictionary of custom preprocessing functions by field and format (expected value would be of the form {field_name: {format: function}})
     # If a valid field preprocessing function is found, any applicable value preprocessing functions will not be used
@@ -180,9 +181,12 @@ class SpreadsheetExportMixin:
 
     def to_row_dict(self, item):
         """Returns an OrderedDict (in the order given by list_export) of the exportable information for a model instance"""
-        row_dict = OrderedDict(
-            (field, multigetattr(item, field)) for field in self.list_export
-        )
+        row_dict = OrderedDict()
+        for field in self.list_export:
+            if isinstance(field, Column):
+                row_dict[field] = field.get_value(item)
+            else:
+                row_dict[field] = multigetattr(item, field)
         return row_dict
 
     def get_preprocess_function(self, field, value, export_format):
@@ -190,6 +194,8 @@ class SpreadsheetExportMixin:
 
         # Try to find a field specific function and return it
         format_dict = self.custom_field_preprocess.get(field, {})
+        if isinstance(field, Column):
+            format_dict = self.custom_field_preprocess.get(field.name, format_dict)
         if export_format in format_dict:
             return format_dict[export_format]
 
@@ -240,6 +246,9 @@ class SpreadsheetExportMixin:
     def get_heading(self, queryset, field):
         """Get the heading label for a given field for a spreadsheet generated from queryset"""
         heading_override = self.export_headings.get(field)
+        if isinstance(field, Column):
+            heading_override = self.export_headings.get(field.name, heading_override)
+            return force_str(heading_override or field.label)
         if heading_override:
             return force_str(heading_override)
         try:

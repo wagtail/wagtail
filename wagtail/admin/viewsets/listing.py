@@ -52,8 +52,10 @@ class ListingViewSetMixin:
 
     list_export = ViewSet.UNDEFINED
     """
-    A list or tuple, where each item is the name of a field, an attribute,
-    or a single-argument callable on the model to be exported.
+    A list or tuple of field, attribute or method names and
+    :class:`~wagtail.admin.ui.tables.Column` instances to export. For a column,
+    Wagtail uses its ``label`` as the heading and calls ``get_value(instance)``
+    for each row. Use its ``name`` as the key in ``export_headings``.
     """
 
     export_headings = ViewSet.UNDEFINED
