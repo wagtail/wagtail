@@ -26,7 +26,7 @@ concurrency:
 # Current configuration:
 # - django 5.2, python 3.11, postgres:14, psycopg 2, parallel, USE_CUSTOM_PAGE_MODEL=yes
 # - django 5.2, python 3.12, mysql:8.0
-# - django 5.2, python 3.13, sqlite, parallel, WAGTAIL_CHECK_TEMPLATE_NUMBER_FORMAT=1
+# - django 5.2, python 3.13, sqlite, parallel, WAGTAIL_CHECK_TEMPLATE_NUMBER_FORMAT=1 (Linux and Windows)
 # - django 6.0, python 3.12, mariadb:10.6
 # - django 6.0, python 3.13, mysql:8.4, USE_EMAIL_USER_MODEL=yes
 # - django 6.0, python 3.14, sqlite, parallel, USE_CUSTOM_PAGE_MODEL=yes
@@ -49,16 +49,23 @@ permissions:
 
 jobs:
   test-sqlite:
-    runs-on: ubuntu-26.04-arm
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
       matrix:
         include:
-          - python: '3.13'
+          - os: ubuntu-26.04-arm
+            python: '3.13'
             django: 'Django>=5.2,<5.3'
             check_template_number_format: '1'
             parallel: '--parallel'
-          - python: '3.14'
+          - os: windows-latest
+            python: '3.13'
+            django: 'Django>=5.2,<5.3'
+            check_template_number_format: '1'
+            parallel: '--parallel'
+          - os: ubuntu-26.04-arm
+            python: '3.14'
             django: 'Django>=6.0,<6.1'
             custompage: 'yes'
             parallel: '--parallel'
