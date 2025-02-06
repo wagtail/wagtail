@@ -70,6 +70,11 @@ jobs:
             custompage: 'yes'
             parallel: '--parallel'
 
+    env:
+      DATABASE_ENGINE: django.db.backends.sqlite3
+      USE_CUSTOM_PAGE_MODEL: ${{ matrix.custompage }}
+      WAGTAIL_CHECK_TEMPLATE_NUMBER_FORMAT: ${{ matrix.check_template_number_format }}
+
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -84,17 +89,13 @@ jobs:
         run: |
           uv sync --locked --extra testing --config-setting editable_mode=strict
           uv pip install "${{ matrix.django }}"
-          echo "$(pwd)/.venv/bin" >> "$GITHUB_PATH"
-      - name: Test
-        run: |
-          WAGTAIL_FAIL_ON_VERSIONED_STATIC=1 DJANGO_SETTINGS_MODULE=wagtail.test.settings django-admin check
-          coverage run --parallel-mode --source wagtail runtests.py ${{ matrix.parallel }}
+      - name: Check
+        run: uv run --no-sync django-admin check
         env:
-          DATABASE_ENGINE: django.db.backends.sqlite3
-          USE_EMAIL_USER_MODEL: ${{ matrix.emailuser }}
-          USE_CUSTOM_PAGE_MODEL: ${{ matrix.custompage }}
-          DISABLE_TIMEZONE: ${{ matrix.notz }}
-          WAGTAIL_CHECK_TEMPLATE_NUMBER_FORMAT: ${{ matrix.check_template_number_format }}
+          WAGTAIL_FAIL_ON_VERSIONED_STATIC: '1'
+          DJANGO_SETTINGS_MODULE: wagtail.test.settings
+      - name: Test
+        run: uv run --no-sync coverage run --parallel-mode --source wagtail runtests.py ${{ matrix.parallel }}
       - name: Upload coverage data
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
