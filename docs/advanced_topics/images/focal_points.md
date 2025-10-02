@@ -21,7 +21,7 @@ attribute on the rendition to position the rendition based on the focal point in
 </div>
 ```
 
-For sites enforcing a Content Security Policy, you can apply those styles via a `<style>` tag with a `nonce` attribute.
+If your [Content Security Policy](csp_inline_styles) blocks inline styles, move these declarations into a `<style>` element with a `nonce` attribute.
 
 ## Accessing the focal point in templates
 

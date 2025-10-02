@@ -187,7 +187,7 @@ The built-in template (`wagtailembeds/embed_frontend.html`) above is to be used 
 }
 ```
 
-For sites enforcing a Content Security Policy, you can override the `wagtailembeds/embed_frontend.html` template to apply the inline styles via a `<style>` tag with a `nonce` attribute.
+If your [Content Security Policy](csp_inline_styles) blocks inline styles, override `wagtailembeds/embed_frontend.html` to use a CSS class for each aspect ratio you support.
 
 ## Internal links (tag)
 
