@@ -59,6 +59,11 @@ class MediaBlock extends Component {
     const containerRect = container.getBoundingClientRect();
     const rect = trigger.getBoundingClientRect();
     const maxWidth = trigger.parentNode.offsetWidth - rect.width;
+    // Tooltip uses inset-inline-start, so measure from the editor's start edge.
+    const inlineStart =
+      window.getComputedStyle(container).direction === 'rtl'
+        ? containerRect.right - rect.right
+        : rect.left - containerRect.left;
 
     this.setState({
       showTooltipAt: {
@@ -68,8 +73,7 @@ class MediaBlock extends Component {
           containerRect.top -
           (document.documentElement.scrollTop || document.body.scrollTop),
         left:
-          rect.left -
-          containerRect.left -
+          inlineStart -
           (document.documentElement.scrollLeft || document.body.scrollLeft),
         width: rect.width,
         height: rect.height,

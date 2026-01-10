@@ -155,20 +155,36 @@ describe('MediaBlock', () => {
       expect(target.getBoundingClientRect).not.toHaveBeenCalled();
     });
 
-    it('tooltip in large viewport', () => {
-      target.getBoundingClientRect = () => ({
-        top: 0,
-        left: 0,
-        width: -600,
-        height: 0,
-      });
+    it.each(['ltr', 'rtl'])(
+      'positions the tooltip next to the media in a wide %s editor',
+      (direction) => {
+        const container = document.createElement('div');
+        container.setAttribute('data-draftail-editor-wrapper', true);
+        container.style.direction = direction;
+        container.appendChild(target);
+        Object.defineProperty(container, 'offsetWidth', { value: 800 });
+        container.getBoundingClientRect = () => ({
+          top: 0,
+          left: 100,
+          right: 900,
+        });
+        // Place the media 20px from the start of the editor.
+        const left = direction === 'rtl' ? 624 : 120;
+        target.getBoundingClientRect = () => ({
+          top: 0,
+          left,
+          right: left + 256,
+          width: 256,
+          height: 140,
+        });
 
-      wrapper.simulate('click', { target });
+        wrapper.simulate('click', { target });
 
-      expect(wrapper.find('.Tooltip').prop('className')).toBe(
-        'Tooltip Tooltip--left',
-      );
-    });
+        const tooltip = wrapper.find('.Tooltip');
+        expect(tooltip.prop('className')).toBe('Tooltip Tooltip--left');
+        expect(tooltip.prop('style').insetInlineStart).toBe(276);
+      },
+    );
 
     it('tooltip closes', () => {
       jest.spyOn(target, 'getBoundingClientRect');
