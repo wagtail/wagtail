@@ -23,6 +23,7 @@ Changelog
  * Fix: Allow editing links in a duplicated rich text block before saving the page (Nachiket Roy, Thibaud Colas)
  * Fix: Remove the uploaded profile picture when selecting "Reset to default" in account settings (Mashi)
  * Fix: Prevent duplicate width descriptors in responsive image srcset attributes (Tanmay Srivastava)
+ * Fix: Fix alignment of the filter button on small screens in listings without a search field (Ashu Shekhar)
  * Docs: Add documentation for deploying with Docker (Anshu Raj Bisoyi)
  * Docs: Document `SECURE_REFERRER_POLICY` requirement for embeds (Syogo Suganoya)
  * Docs: Add guidelines on bug reports found through automated scanning (Matt Westcott)
