@@ -6,7 +6,6 @@ const config = {
   arrowParens: 'always',
   bracketSameLine: false,
   bracketSpacing: true,
-  embeddedLanguageFormatting: 'auto',
   endOfLine: 'lf',
   htmlWhitespaceSensitivity: 'css',
   jsxSingleQuote: false,
