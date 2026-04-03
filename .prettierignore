@@ -7,8 +7,6 @@ coverage/
 **/vendor/
 static
 _build
-# File types which Prettier supports but we don’t want auto-formatting.
-*.md
 # Files which contain incompatible syntax.
 *.html
 .mypy_cache

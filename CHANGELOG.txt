@@ -45,6 +45,7 @@ Changelog
  * Maintenance: Run the Python test suite on Windows in CI (Jake Howard)
  * Maintenance: Fix comment textarea overflow in Storybook (Pratham Jaiswal, Thibaud Colas)
  * Maintenance: Skip CircleCI browser tests for pull requests that only change Markdown or reStructuredText files under `docs/` (Siddheshwar Kadam)
+ * Maintenance: Auto-format Markdown documentation with Prettier (Athava Sri Pavan)
 
 
 8.1.2 (xx.xx.xxxx) - IN DEVELOPMENT
