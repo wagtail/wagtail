@@ -1044,6 +1044,7 @@
 * Panos Dine
 * Muzaffarhusain Turak
 * Dishan Sarkar
+* Anshu Raj Bisoyi
 
 ## Translators
 
