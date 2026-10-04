@@ -1050,6 +1050,7 @@
 * Daniel Srb
 * Akshat Pal
 * Syogo Suganoya
+* Hadi
 
 ## Translators
 
