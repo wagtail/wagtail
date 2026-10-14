@@ -32,6 +32,7 @@ Changelog
  * Maintenance: Exclude null user IDs from `LogEntryQuerySet.get_user_ids()` to fix tests against Django 6.2 (Sage Abdullah)
  * Maintenance: Add type annotation for `AbstractPage.can_create_at` (Kevin Lopez)
  * Maintenance: Rewrite common ancestor path logic to eliminate use of `commonprefix` function deprecated in Python 3.15 (Akshat Pal)
+ * Maintenance: Remove unused code from `SnippetViewSet` (Vignesh Komma)
 
 
 8.1.2 (xx.xx.xxxx) - IN DEVELOPMENT
