@@ -39,7 +39,9 @@ class BaseWorkflowFormView(BaseObjectMixin, View):
         return reverse(self.redirect_url_name, args=(quote(self.object.pk),))
 
     def get_task_state(self):
-        return get_object_or_404(TaskState, id=self.task_state_id).specific
+        return get_object_or_404(
+            TaskState.objects.for_instance(self.object), id=self.task_state_id
+        ).specific
 
     def get_task(self):
         return self.task_state.task.specific

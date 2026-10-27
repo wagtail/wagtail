@@ -1663,12 +1663,12 @@ class BasePageWorkflowTests(AdminTemplateTestUtils, WagtailTestUtils, TestCase):
             workflow=self.workflow, task=self.task_2, sort_order=2
         )
 
-    def setup_object(self):
+    def setup_object(self, slug="hello-world"):
         # Create a page
         root_page = Page.objects.get(id=2)
         self.object = SimplePage(
             title="Hello world!",
-            slug="hello-world",
+            slug=slug,
             content="hello",
             live=False,
             has_unpublished_changes=True,
@@ -1755,7 +1755,7 @@ class BaseSnippetWorkflowTests(BasePageWorkflowTests):
         self.object_class = type(self.object)
 
         # Assign to workflow
-        WorkflowContentType.objects.create(
+        WorkflowContentType.objects.get_or_create(
             workflow=self.workflow,
             content_type=ContentType.objects.get_for_model(self.model),
         )
@@ -3294,6 +3294,24 @@ class TestApproveRejectPageWorkflow(BasePageWorkflowTests):
                 )
                 self.object.refresh_from_db()
                 self.assertFalse(self.object.live)
+
+    def test_approve_workflow_for_incorrect_page(self):
+        original_object = self.object
+
+        self.setup_object(slug="hello-world-2")
+
+        task_state = original_object.current_workflow_task_state
+
+        response = self.client.post(
+            self.get_url(
+                "workflow_action",
+                args=(self.object.pk, "approve", task_state.id),
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+        task_state.refresh_from_db()
+        self.assertEqual(task_state.status, TaskState.STATUS_IN_PROGRESS)
 
 
 class TestApproveRejectSnippetWorkflow(
