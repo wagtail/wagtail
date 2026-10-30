@@ -1095,6 +1095,15 @@ class TestV3PageCopyForTranslation(TestV3PageActionsBase):
         new_page = Page.objects.get(pk=response.json()["id"])
         self.assertEqual(new_page.locale, self.french)
 
+    def test_copy_parents_requires_edit_permission_for_parents(self):
+        page = self.add_simple_page(self.home_page, title="Src", slug="src")
+        user = self.login_with_permissions(
+            Page.PERMISSION_CODENAMES.ADD, Page.PERMISSION_CODENAMES.CHANGE, scope=page
+        )
+        self.grant_submit_translation(user)
+        response = self.post(page, {"locale": "fr", "copy_parents": True})
+        self.assert_problem_response(response, status_code=403)
+
     def test_unknown_locale_returns_404(self):
         user = self.login_with_permissions(
             Page.PERMISSION_CODENAMES.ADD, Page.PERMISSION_CODENAMES.CHANGE
