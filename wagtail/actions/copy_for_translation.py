@@ -90,6 +90,22 @@ class CopyPageForTranslationAction(BaseAction):
                         "You do not have permission to submit a translation for this page."
                     )
 
+        if self.copy_parents and self.user:
+            ancestors = (
+                self.page.get_ancestors(inclusive=False)
+                .exclude(depth=1)
+                .order_by("-depth")
+            )
+            for ancestor in ancestors:
+                try:
+                    ancestor.get_translation(self.locale)
+                    break  # stop at the first translated ancestor
+                except ancestor.__class__.DoesNotExist:
+                    if not ancestor.permissions_for_user(self.user).can_edit():
+                        raise CopyPageForTranslationPermissionError(
+                            "You do not have permission to copy the parent pages for translation."
+                        ) from None
+
     def walk(self, current_page):
         for child_page in current_page.get_children():
             translated_page = self._copy_for_translation(
