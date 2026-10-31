@@ -1049,6 +1049,7 @@
 * Kevin Lopez
 * Daniel Srb
 * Akshat Pal
+* Syogo Suganoya
 
 ## Translators
 

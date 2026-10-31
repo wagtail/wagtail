@@ -17,6 +17,7 @@ Changelog
  * Fix: Fix API v3 `whoami` endpoint failing for users with a non-string username (Muzaffarhusain Turak)
  * Fix: Prevent formula injection in XLSX export headings (Dishan Sarkar)
  * Docs: Add documentation for deploying with Docker (Anshu Raj Bisoyi)
+ * Docs: Document `SECURE_REFERRER_POLICY` requirement for embeds (Syogo Suganoya)
  * Docs: Add guidelines on bug reports found through automated scanning (Matt Westcott)
  * Docs: Document behaviour of `WAGTAILSIMPLETRANSLATION_SYNC_PAGE_TREE` under limited permissions (Matt Westcott)
  * Docs: Fix example code for `SlugInput` formatter argument (Harsh Dubey)
