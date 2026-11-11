@@ -1048,6 +1048,7 @@
 * Harsh Dubey
 * Kevin Lopez
 * Daniel Srb
+* Akshat Pal
 
 ## Translators
 
