@@ -6,6 +6,7 @@ Release notes
 
    upgrading
    release_process
+   7.4.6
    7.4.5
    7.4.4
    7.4.3

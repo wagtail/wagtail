@@ -993,6 +993,7 @@
 * Miguel Segovia Gil
 * Javier García Herrera (Muted Cybersecurity)
 * Al Baradi Joy
+* Daniel Srb
 
 ## Translators
 

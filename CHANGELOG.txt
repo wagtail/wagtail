@@ -1,6 +1,12 @@
 Changelog
 =========
 
+7.4.6 (xx.xx.xxxx) - IN DEVELOPMENT
+~~~~~~~~~~~~~~~~
+
+ * Fix: Prevent crash when combining a search term with the usage count filter in image and document listings (Daniel Srb)
+
+
 7.4.5 (07.12.2026)
 ~~~~~~~~~~~~~~~~~~
 
