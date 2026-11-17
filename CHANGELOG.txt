@@ -1,6 +1,12 @@
 Changelog
 =========
 
+8.1.2 (xx.xx.xxxx) - IN DEVELOPMENT
+~~~~~~~~~~~~~~~~
+
+ * Fix: Prevent crash when combining a search term with the usage count filter in image and document listings (Daniel Srb)
+
+
 8.1.1 (07.12.2026)
 ~~~~~~~~~~~~~~~~~~
 
@@ -168,6 +174,12 @@ Changelog
  * Maintenance: Update guide.wagtail.org links to new versioning scheme (Raghad Dahi)
  * Maintenance: Format Python code in documentation using ruff (Thibaud Colas)
  * Maintenance: Use Ubuntu 26.04 ARM runner for GitHub Actions workflows (Storm Heg)
+
+7.4.6 (xx.xx.xxxx) - IN DEVELOPMENT
+~~~~~~~~~~~~~~~~
+
+ * Fix: Prevent crash when combining a search term with the usage count filter in image and document listings (Daniel Srb)
+
 
 7.4.5 (07.12.2026)
 ~~~~~~~~~~~~~~~~~~

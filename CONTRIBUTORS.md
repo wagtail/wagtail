@@ -1033,6 +1033,7 @@
 * kigma00
 * Immanuel Tikhonov
 * Andrew Gonzalez
+* Daniel Srb
 
 ## Translators
 
