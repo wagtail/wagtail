@@ -1047,6 +1047,7 @@
 * Anshu Raj Bisoyi
 * Harsh Dubey
 * Kevin Lopez
+* Daniel Srb
 
 ## Translators
 
