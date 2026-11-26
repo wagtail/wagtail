@@ -1,15 +1,16 @@
 import json
-import unittest
 
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import translation
 
+from wagtail.admin.staticfiles import versioned_static
 from wagtail.blocks.field_block import FieldBlockAdapter
 from wagtail.contrib.table_block.blocks import DEFAULT_TABLE_OPTIONS, TableBlock
 from wagtail.models import Page
 from wagtail.test.testapp.models import TableBlockStreamPage, ValidationError
 from wagtail.test.utils import WagtailTestUtils
+from wagtail.test.utils.form_data import nested_form_data, streamfield
 
 from .blocks import TableInput
 
@@ -681,7 +682,6 @@ class TestTableBlockForm(WagtailTestUtils, SimpleTestCase):
         self.assertIn("Brenik", search_content)
 
 
-# TODO(telepath) replace this with a functional test
 class TestTableBlockPageEdit(WagtailTestUtils, TestCase):
     def setUp(self):
         self.value = {
@@ -704,7 +704,6 @@ class TestTableBlockPageEdit(WagtailTestUtils, TestCase):
         )
         self.user = self.login()
 
-    @unittest.expectedFailure
     def test_page_edit_page_view(self):
         """
         Test that edit page loads with saved table data and correct init function.
@@ -712,15 +711,61 @@ class TestTableBlockPageEdit(WagtailTestUtils, TestCase):
         response = self.client.get(
             reverse("wagtailadmin_pages:edit", args=(self.table_block_page.id,))
         )
-        # check page + field renders
-        self.assertContains(
-            response,
-            '<div data-contentpath="table" class="w-field w-field--char_field w-field--table_input">',
+        soup = self.get_soup(response.content)
+
+        # check that the include of table.js (which defines the telepath adapter for
+        # wagtail.contrib.typed_table_block.blocks.TypedTableBlock) is present
+        table_block_js = versioned_static("table_block/js/table.js")
+        scripts = soup.select(f"script[src='{table_block_js}']")
+        self.assertEqual(len(scripts), 1)
+
+        # Extract block value from 'table' element
+        block_elem = soup.select_one("#table[data-block]")
+        block_args = json.loads(block_elem["data-w-block-arguments-value"])
+        block_data = block_args[0]
+        table_block_data = block_data[0]
+        self.assertEqual(table_block_data["type"], "table")
+        table_block_value = table_block_data["value"]
+        self.assertEqual(table_block_value["data"][1][0], "Galactica")
+        self.assertEqual(table_block_value["data"][1][1], "Battlestar")
+
+    def test_page_edit_post(self):
+        """
+        Test that posting edited table data updates the page correctly.
+        """
+        post_data = nested_form_data(
+            {
+                "title": "Ships",
+                "slug": "ships",
+                "table": streamfield(
+                    [
+                        (
+                            "table",
+                            """
+                                {
+                                    "first_row_is_table_header": true,
+                                    "first_col_is_header": true,
+                                    "table_header_choice": "both",
+                                    "data": [
+                                        ["Ship", "Type", "Status"],
+                                        ["Garibaldi", "Battlestar", "Active"],
+                                        ["Valkyrie", "Battlestar", "Destroyed"],
+                                        ["Cylon Basestar", "Basestar", "Active"],
+                                        ["Brenik", "Small Military Vessel", "Destroyed"]
+                                    ]
+                                }
+                            """,
+                        ),
+                    ]
+                ),
+                "action-publish": "action-publish",
+            }
         )
-        # check data
-        self.assertContains(response, "Battlestar")
-        self.assertContains(response, "Galactica")
-        # check init
-        self.assertContains(response, 'initTable("table\\u002D0\\u002Dvalue"')
-        self.assertContains(response, "minSpareRows")
-        self.assertContains(response, "startRows")
+        response = self.client.post(
+            reverse("wagtailadmin_pages:edit", args=(self.table_block_page.id,)),
+            post_data,
+        )
+        self.assertEqual(response.status_code, 302)
+        self.table_block_page.refresh_from_db()
+        table_data = self.table_block_page.table[0].value
+        self.assertEqual(table_data["data"][1][0], "Garibaldi")
