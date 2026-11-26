@@ -288,6 +288,47 @@ class TestV3SnippetRevert(TestV3SnippetActionsBase):
         self.assertEqual(snippet.get_latest_revision().as_object().text, "Original")
         self.assert_log_actions(snippet, ["wagtail.revert"])
 
+    def test_revert_snippet_locked_by_another_user_is_rejected(self):
+        self.login()
+        other_user = self.create_user(username="other", password="password")
+        snippet = FullFeaturedSnippet.objects.create(text="Original", live=False)
+        original_revision = snippet.save_revision()
+        snippet.text = "Changed"
+        latest_revision = snippet.save_revision()
+        snippet.locked = True
+        snippet.locked_by = other_user
+        snippet.locked_at = timezone.now()
+        snippet.save()
+
+        logs_since = timezone.now()
+        response = self.post(snippet, original_revision.pk)
+
+        self.assert_problem_response(
+            response,
+            status_code=403,
+            detail_contains="could not be saved as it is locked.",
+        )
+        snippet.refresh_from_db()
+        self.assertEqual(snippet.get_latest_revision(), latest_revision)
+        self.assert_log_actions(snippet, [], since=logs_since)
+
+    def test_revert_snippet_locked_by_self_is_allowed(self):
+        user = self.login()
+        snippet = FullFeaturedSnippet.objects.create(text="Original", live=False)
+        original_revision = snippet.save_revision()
+        snippet.text = "Changed"
+        snippet.save_revision()
+        snippet.locked = True
+        snippet.locked_by = user
+        snippet.locked_at = timezone.now()
+        snippet.save()
+
+        response = self.post(snippet, original_revision.pk)
+
+        self.assertEqual(response.status_code, 200)
+        snippet.refresh_from_db()
+        self.assertEqual(snippet.get_latest_revision().as_object().text, "Original")
+
     def test_unknown_snippet_returns_404(self):
         self.login()
         response = self.client.post(
