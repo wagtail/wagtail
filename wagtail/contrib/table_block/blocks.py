@@ -144,7 +144,23 @@ class TableBlock(FieldBlock):
                 value["table_header_choice"] = "col"
             else:
                 value["table_header_choice"] = "neither"
+        self._clean_cell_metadata(value)
         return value
+
+    def _clean_cell_metadata(self, value):
+        """
+        Strip out unrecognised keys from cell metadata
+        (such as "renderer", which could open up an XSS vulnerability)
+        """
+        if value and value.get("cell"):
+            value["cell"] = [
+                {
+                    k: v
+                    for k, v in meta.items()
+                    if k in ["row", "col", "className", "hidden"]
+                }
+                for meta in value["cell"]
+            ]
 
     def clean(self, value):
         if not value:
@@ -163,7 +179,12 @@ class TableBlock(FieldBlock):
             # Ensure we have a choice for the table_header_choice
             errors = ErrorList(Field.default_error_messages["required"])
             raise ValidationError("Validation error in TableBlock", params=errors)
+
         return super().clean(value)
+
+    def normalize(self, value):
+        self._clean_cell_metadata(value)
+        return value
 
     def get_form_state(self, value):
         # pass state to frontend as a JSON-ish dict - do not serialise to a JSON string

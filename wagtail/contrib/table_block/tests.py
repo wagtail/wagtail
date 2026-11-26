@@ -489,6 +489,72 @@ class TestTableBlock(TestCase):
         block = TableBlock()
         self.assertIsNone(block.to_python(None))
 
+    def test_cell_renderer_rejected_in_direct_native_assignment(self):
+        value = {
+            "first_row_is_table_header": True,
+            "first_col_is_header": True,
+            "data": [
+                ["Ship", "Type", "Status"],
+                ["Galactica", "Battlestar", "Active"],
+                ["Valkyrie", "Battlestar", "Destroyed"],
+            ],
+            "cell": [
+                {
+                    "row": 1,
+                    "col": 0,
+                    "renderer": "html",
+                    "className": "htCenter",
+                    "hidden": False,
+                }
+            ],
+        }
+        root_page = Page.objects.get(id=2)
+        # Create the page instance using the native Python representation for the StreamField
+        table_block_page_instance = TableBlockStreamPage(
+            title="Ships", table=[("table", value)]
+        )
+        table_block_page = root_page.add_child(instance=table_block_page_instance)
+        table_block_page.refresh_from_db()
+
+        # Check raw_data to verify that "renderer" is genuinely removed from the saved
+        # database record, not just being filtered out while being read back
+        final_value = table_block_page.table.raw_data[0]["value"]
+        self.assertEqual(final_value["cell"][0]["className"], "htCenter")
+        self.assertNotIn("renderer", final_value["cell"][0])
+
+    def test_cell_renderer_rejected_in_direct_json_assignment(self):
+        value = {
+            "first_row_is_table_header": True,
+            "first_col_is_header": True,
+            "data": [
+                ["Ship", "Type", "Status"],
+                ["Galactica", "Battlestar", "Active"],
+                ["Valkyrie", "Battlestar", "Destroyed"],
+            ],
+            "cell": [
+                {
+                    "row": 1,
+                    "col": 0,
+                    "renderer": "html",
+                    "className": "htCenter",
+                    "hidden": False,
+                }
+            ],
+        }
+        root_page = Page.objects.get(id=2)
+        # Create the page instance using the JSON string representation for the StreamField
+        table_block_page_instance = TableBlockStreamPage(
+            title="Ships", table=json.dumps([{"type": "table", "value": value}])
+        )
+        table_block_page = root_page.add_child(instance=table_block_page_instance)
+        table_block_page.refresh_from_db()
+        # When assigning the StreamField via JSON string, no validation happens, and so
+        # the database will still contain the "renderer" key. However, to_python should strip this
+        # out when we read it back as a native Python object.
+        final_value = table_block_page.table[0].value
+        self.assertEqual(final_value["cell"][0]["className"], "htCenter")
+        self.assertNotIn("renderer", final_value["cell"][0])
+
 
 class TestTableBlockForm(WagtailTestUtils, SimpleTestCase):
     def setUp(self):
@@ -769,3 +835,58 @@ class TestTableBlockPageEdit(WagtailTestUtils, TestCase):
         self.table_block_page.refresh_from_db()
         table_data = self.table_block_page.table[0].value
         self.assertEqual(table_data["data"][1][0], "Garibaldi")
+
+    def test_page_edit_post_rejects_cell_renderer(self):
+        """
+        Test that the "renderer" option on cell (which would open up a potential XSS vulnerability)
+        is rejected, but "className" and "hidden" are allowed.
+        """
+        post_data = nested_form_data(
+            {
+                "title": "Ships",
+                "slug": "ships",
+                "table": streamfield(
+                    [
+                        (
+                            "table",
+                            """
+                                {
+                                    "first_row_is_table_header": true,
+                                    "first_col_is_header": true,
+                                    "table_header_choice": "both",
+                                    "data": [
+                                        ["Ship", "Type", "Status"],
+                                        ["<img src=x onerror=\\"alert(document.domain)\\">", "Battlestar", "Active"],
+                                        ["Valkyrie", "Battlestar", "Destroyed"]
+                                    ],
+                                    "cell": [
+                                        {
+                                            "row": 1,
+                                            "col": 0,
+                                            "renderer": "html",
+                                            "className": "htCenter",
+                                            "hidden": false
+                                        }
+                                    ]
+                                }
+                            """,
+                        ),
+                    ]
+                ),
+                "action-publish": "action-publish",
+            }
+        )
+        response = self.client.post(
+            reverse("wagtailadmin_pages:edit", args=(self.table_block_page.id,)),
+            post_data,
+        )
+        self.assertEqual(response.status_code, 302)
+        self.table_block_page.refresh_from_db()
+        # Check raw_data to verify that "renderer" is genuinely removed from the saved
+        # database record, not just being filtered out while being read back
+        table_data = self.table_block_page.table.raw_data[0]["value"]
+        self.assertEqual(table_data["cell"][0]["row"], 1)
+        self.assertEqual(table_data["cell"][0]["col"], 0)
+        self.assertEqual(table_data["cell"][0]["className"], "htCenter")
+        self.assertEqual(table_data["cell"][0]["hidden"], False)
+        self.assertNotIn("renderer", table_data["cell"][0])
