@@ -350,6 +350,39 @@ class TestV3PageUpdate(TestV3Base, WagtailTestUtils, TestCase):
             "table_caption": "Updated table",
             "table_header_choice": "both",
         }
+        updated_table_with_xss = {
+            "data": [
+                ["", "Updated"],
+                ['<img src=x onerror="alert(document.domain)">', "2"],
+            ],
+            "first_col_is_header": True,
+            "first_row_is_table_header": True,
+            "mergeCells": [],
+            "table_caption": "Updated table",
+            "table_header_choice": "both",
+            "cell": [
+                {
+                    "row": 1,
+                    "col": 0,
+                    "renderer": "html",
+                    "className": "htCenter",
+                    "hidden": False,
+                }
+            ],
+        }
+        updated_table_with_xss_filtered = {
+            "data": [
+                ["", "Updated"],
+                ['<img src=x onerror="alert(document.domain)">', "2"],
+            ],
+            "first_col_is_header": True,
+            "first_row_is_table_header": True,
+            "mergeCells": [],
+            "table_caption": "Updated table",
+            "table_header_choice": "both",
+            "cell": [{"row": 1, "col": 0, "className": "htCenter", "hidden": False}],
+        }
+
         cases = [
             (
                 "product",
@@ -444,6 +477,13 @@ class TestV3PageUpdate(TestV3Base, WagtailTestUtils, TestCase):
                 lambda value: self.assertEqual(value, updated_table),
                 lambda value: self.assertEqual(value, updated_table),
             ),
+            (
+                "table",
+                original_table,
+                updated_table_with_xss,
+                lambda value: self.assertEqual(value, updated_table_with_xss_filtered),
+                lambda value: self.assertEqual(value, updated_table_with_xss_filtered),
+            ),
         ]
         for (
             block_type,
@@ -478,6 +518,7 @@ class TestV3PageUpdate(TestV3Base, WagtailTestUtils, TestCase):
                 self.assertEqual(block["type"], block_type)
                 self.assertTrue(block["id"])
                 assert_api_value(block["value"])
+                page.delete()
 
     def test_update_page_with_non_writable_api_field_ignores_it(self):
         page = self.root_page.add_child(
