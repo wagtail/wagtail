@@ -21,18 +21,16 @@ class RevertToPageRevisionPermissionError(RevertToRevisionPermissionError):
 
 
 class RevertToPageRevisionAction(RevertToRevisionAction):
+    permission_error_class = RevertToPageRevisionPermissionError
+
+    def user_has_permission(self):
+        if not super().user_has_permission():
+            return False
+        return self.instance.permissions_for_user(self.user).can_edit()
+
     def check(self, skip_permission_checks=False):
         if self.instance.alias_of_id:
             raise RevertToPageRevisionError(
                 "Revisions are not required for alias pages as they are an exact copy of another page."
             )
-
-        # Permission checks
-        if (
-            self.user
-            and not skip_permission_checks
-            and not self.instance.permissions_for_user(self.user).can_edit()
-        ):
-            raise RevertToPageRevisionPermissionError(
-                "You do not have permission to edit this page."
-            )
+        super().check(skip_permission_checks=skip_permission_checks)

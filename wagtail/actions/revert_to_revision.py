@@ -1,6 +1,7 @@
 from django.core.exceptions import PermissionDenied
 
 from wagtail.actions.base import BaseAction
+from wagtail.actions.edit import EditPermissionError
 
 
 class RevertToRevisionPermissionError(PermissionDenied):
@@ -32,6 +33,25 @@ class RevertToRevisionAction(BaseAction):
         self.approved_go_live_at = approved_go_live_at
         self.changed = changed
         self.clean = clean
+
+    def check(self, skip_permission_checks=False):
+        super().check(skip_permission_checks=skip_permission_checks)
+        if not skip_permission_checks:
+            self.check_lock()
+
+    def check_lock(self):
+        from wagtail.models import LockableMixin
+
+        if (
+            isinstance(self.instance, LockableMixin)
+            and self.user
+            and (lock := self.instance.get_lock()) is not None
+            and lock.for_user(self.user)
+        ):
+            model_name = self.instance._meta.verbose_name
+            raise EditPermissionError(
+                f"The {model_name} could not be saved as it is locked."
+            )
 
     def execute(self, skip_permission_checks=False):
         self.check(skip_permission_checks=skip_permission_checks)
