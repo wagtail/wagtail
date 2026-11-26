@@ -740,6 +740,47 @@ class TestV3PageRevert(TestV3PageActionsBase):
         self.assertEqual(page.get_latest_revision().as_object().title, "Original")
         self.assert_log_actions(page, ["wagtail.create", "wagtail.revert"])
 
+    def test_revert_page_locked_by_another_user_is_rejected(self):
+        self.login()
+        other_user = self.create_user(username="other", password="password")
+        page = self.add_simple_page(self.home_page, title="Original", slug="revert")
+        original_revision = page.save_revision()
+        page.title = "Changed"
+        latest_revision = page.save_revision()
+        page.locked = True
+        page.locked_by = other_user
+        page.locked_at = timezone.now()
+        page.save()
+
+        logs_since = timezone.now()
+        response = self.post(page, original_revision.pk)
+
+        self.assert_problem_response(
+            response,
+            status_code=403,
+            detail_contains="could not be saved as it is locked.",
+        )
+        page.refresh_from_db()
+        self.assertEqual(page.get_latest_revision(), latest_revision)
+        self.assert_log_actions(page, [], since=logs_since)
+
+    def test_revert_page_locked_by_self_is_allowed(self):
+        user = self.login()
+        page = self.add_simple_page(self.home_page, title="Original", slug="revert")
+        original_revision = page.save_revision()
+        page.title = "Changed"
+        page.save_revision()
+        page.locked = True
+        page.locked_by = user
+        page.locked_at = timezone.now()
+        page.save()
+
+        response = self.post(page, original_revision.pk)
+
+        self.assertEqual(response.status_code, 200)
+        page.refresh_from_db()
+        self.assertEqual(page.get_latest_revision().as_object().title, "Original")
+
     def test_unknown_page_returns_404(self):
         self.login()
         response = self.client.post(
