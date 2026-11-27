@@ -53,3 +53,10 @@ class PermissionCheckedMixin:
                 self.request.user, permissions
             )
         )
+
+    def user_has_any_permission_for_instance(self, permissions, instance):
+        return not self.permission_policy or (
+            self.permission_policy.user_has_any_permission_for_instance(
+                self.request.user, permissions, instance
+            )
+        )
