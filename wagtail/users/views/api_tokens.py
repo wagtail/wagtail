@@ -77,6 +77,15 @@ class TokenManagementQuerysetMixin:
         )
 
 
+class TokenManagementObjectMixin:
+    def get_base_object_queryset(self):
+        return (
+            super()
+            .get_base_object_queryset()
+            .filter(user__in=get_manageable_token_owners(self.request.user))
+        )
+
+
 class IndexView(TokenManagementQuerysetMixin, generic.IndexView):
     filterset_class = APITokenFilterSet
 
@@ -208,6 +217,14 @@ class RevokeView(TokenManagementQuerysetMixin, generic.DeleteView):
         return redirect(self.get_success_url())
 
 
+class HistoryView(TokenManagementObjectMixin, generic.HistoryView):
+    pass
+
+
+class UsageView(TokenManagementObjectMixin, generic.UsageView):
+    pass
+
+
 class APITokenViewSet(ModelViewSet):
     model = APIToken
     icon = "key"
@@ -224,6 +241,8 @@ class APITokenViewSet(ModelViewSet):
     add_view_class = CreateView
     edit_view_class = EditView
     delete_view_class = RevokeView
+    history_view_class = HistoryView
+    usage_view_class = UsageView
 
     def get_form_class(self, for_update=False):
         if for_update:

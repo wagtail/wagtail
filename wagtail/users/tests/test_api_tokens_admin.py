@@ -364,6 +364,38 @@ class TestAPITokenAdmin(TestCase):
         )
         self.assertEqual(response.status_code, 404)
 
+    def test_history_and_usage_scoped_to_manageable_tokens(self):
+        root_token, _ = APIToken.create_token(user=self.root, name="root token")
+        manager = WagtailTestUtils.create_user(
+            "mgr",
+            permissions=[
+                "access_admin",
+                "change_apitoken",
+                f"change_{User._meta.model_name}",
+            ],
+        )
+        editor = WagtailTestUtils.create_user(
+            "editor",
+            permissions=["access_admin", "change_apitoken"],
+        )
+        manager_token, _ = APIToken.create_token(user=manager, name="mgr token")
+        editor_token, _ = APIToken.create_token(user=editor, name="editor token")
+        cases = [
+            (manager, root_token, 404),
+            (manager, manager_token, 200),
+            (manager, editor_token, 200),
+            (editor, manager_token, 404),
+            (editor, editor_token, 200),
+        ]
+        for url_name in ("history", "history_results", "usage"):
+            for user, token, status_code in cases:
+                with self.subTest(
+                    url_name=url_name, user=user.get_username(), token=token.name
+                ):
+                    self.client.force_login(user)
+                    response = self.get(url_name, args=[token.pk])
+                    self.assertEqual(response.status_code, status_code)
+
     def test_revoke_soft_deletes_and_logs(self):
         token, _ = APIToken.create_token(user=self.root, name="deploy bot")
         self.client.force_login(self.root)
