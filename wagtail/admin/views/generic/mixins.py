@@ -328,7 +328,10 @@ class CreateEditViewOptionalFeaturesMixin:
             return []
         return self.workflow_state.all_tasks_with_status()
 
-    def user_has_permission(self, permission):
+    def user_has_permission_for_instance(self, permission, instance):
+        if self.object is None or instance.pk != self.object.pk:
+            return super().user_has_permission_for_instance(permission, instance)
+
         user = self.request.user
         # Workflow lock/unlock methods take precedence before the base
         # "lock" and "unlock" permissions -- see PagePermissionTester for reference
@@ -337,7 +340,7 @@ class CreateEditViewOptionalFeaturesMixin:
             # (superusers can always lock)
             if user.is_superuser:
                 return True
-            return self.current_workflow_task.user_can_lock(self.object, user)
+            return self.current_workflow_task.user_can_lock(instance, user)
         if permission == "unlock":
             # Follow the logic in PagePermissionTester.user_can_unlock()
             # (superusers can always unlock)
@@ -345,13 +348,15 @@ class CreateEditViewOptionalFeaturesMixin:
                 return True
             # Allow unlocking even if the user does not have the 'unlock' permission
             # if they are the user who locked the object
-            if self.object.locked_by_id == user.pk:
+            if instance.locked_by_id == user.pk:
                 return True
             if self.current_workflow_task:
-                return self.current_workflow_task.user_can_unlock(self.object, user)
+                return self.current_workflow_task.user_can_unlock(instance, user)
 
         # Check with base PermissionCheckedMixin logic
-        has_base_permission = super().user_has_permission(permission)
+        has_base_permission = super().user_has_permission_for_instance(
+            permission, instance
+        )
         if has_base_permission:
             return True
 
@@ -362,9 +367,7 @@ class CreateEditViewOptionalFeaturesMixin:
         if (
             permission == "change"
             and self.current_workflow_task
-            and self.current_workflow_task.user_can_access_editor(
-                self.object, self.request.user
-            )
+            and self.current_workflow_task.user_can_access_editor(instance, user)
         ):
             return True
 
@@ -694,15 +697,16 @@ class CreateEditViewOptionalFeaturesMixin:
         if not self.locking_enabled:
             return {}
 
+        instance = self.instance_for_permission
         user_can_lock = (
             not self.lock or isinstance(self.lock, WorkflowLock)
-        ) and self.user_has_permission("lock")
+        ) and self.user_has_permission_for_instance("lock", instance)
         user_can_unlock = (
             isinstance(self.lock, BasicLock)
-        ) and self.user_has_permission("unlock")
+        ) and self.user_has_permission_for_instance("unlock", instance)
         user_can_unschedule = (
             isinstance(self.lock, ScheduledForPublishLock)
-        ) and self.user_has_permission("publish")
+        ) and self.user_has_permission_for_instance("publish", instance)
 
         context = {
             "lock": self.lock,

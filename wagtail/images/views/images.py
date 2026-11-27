@@ -315,6 +315,7 @@ class EditView(generic.EditView):
 
 class URLGeneratorView(generic.InspectView):
     any_permission_required = ["change"]
+    instance_for_permission = None
     model = get_image_model()
     pk_url_kwarg = "image_id"
     header_icon = "image"

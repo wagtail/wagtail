@@ -788,6 +788,8 @@ class CreateView(
 
 
 class CopyViewMixin:
+    instance_for_permission = None
+
     def get_object(self, queryset=None):
         obj = get_object_or_404(
             self.model, pk=unquote(str(self.kwargs[self.pk_url_kwarg]))
