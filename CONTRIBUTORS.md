@@ -1043,6 +1043,7 @@
 * Nakul Khanna
 * Panos Dine
 * Muzaffarhusain Turak
+* Dishan Sarkar
 
 ## Translators
 
