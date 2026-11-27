@@ -44,8 +44,6 @@ class PreviewOnEdit(PermissionCheckedMixin, View):
         if revision_enabled := issubclass(self.model, RevisionMixin):
             queryset = queryset.select_related("latest_revision")
         obj = get_object_or_404(queryset, pk=unquote(str(self.kwargs["pk"])))
-        if not self.user_has_permission_for_instance(self.permission_required, obj):
-            raise PermissionDenied
         if revision_enabled:
             obj = obj.get_latest_revision_as_object()
         return obj
@@ -145,6 +143,8 @@ class PreviewOnEdit(PermissionCheckedMixin, View):
 
 class PreviewOnCreate(PreviewOnEdit):
     permission_required = "add"
+    # Don't use instance-specific permission checks as the object is not committed yet.
+    instance_for_permission = None
 
     def get_object(self):
         return self.model()
