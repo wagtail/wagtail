@@ -2162,6 +2162,22 @@ class TestMultipleChooserPanel(PageFixturesMixin, WagtailTestUtils, TestCase):
             response, r"\u0022chooserFieldName\u0022: \u0022image\u0022"
         )
 
+    def test_add_button_preserves_label_case(self):
+        request = get_dummy_request()
+        request.user = self.user
+
+        for label in ("NASA image", "iPhone image", "gallery image"):
+            with self.subTest(label=label):
+                panel = MultipleChooserPanel(
+                    "gallery_images", chooser_field_name="image", label=label
+                ).bind_to_model(GalleryPage)
+                form_class = panel.get_form_class()
+                bound_panel = panel.get_bound_panel(request=request, form=form_class())
+
+                html = self.get_soup(bound_panel.render_html())
+                button = html.select_one("#id_gallery_images-OPEN_MODAL")
+                self.assertEqual(button.get_text(strip=True), f"Add {label}")
+
 
 class TestMultipleChooserPanelGetComparison(PageFixturesMixin, TestCase):
     fixtures = ["test.json"]

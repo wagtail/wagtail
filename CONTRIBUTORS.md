@@ -1040,6 +1040,7 @@
 * kigma00
 * Immanuel Tikhonov
 * Andrew Gonzalez
+* Nakul Khanna
 
 ## Translators
 
