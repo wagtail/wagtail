@@ -8,6 +8,7 @@ Changelog
  * Fix: Exclude the triggering user from workflow submission emails (Jeonghun Mun)
  * Fix: Require POST requests for XLSX/CSV export endpoints (Matt Westcott, Sage Abdullah)
  * Fix: Avoid sending `Content-Encoding: None` headers on documents served via sendfile (Dan Tompkins)
+ * Fix: Look up page links in bulk when converting rich text to Draftail contentstate and Markdown, avoiding three queries per link (Akshita Katiyar)
  * Docs: Add guidelines on bug reports found through automated scanning (Matt Westcott)
  * Maintenance: Ignore `cached_property` deprecation in project template tests on Django 6.2+ (Sage Abdullah)
  * Maintenance: Remove jQuery usage in the privacy switch (Naman Khandelwal, Sage Abdullah)

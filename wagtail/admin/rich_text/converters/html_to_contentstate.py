@@ -47,6 +47,23 @@ class HandlerState:
 
         self.pushed_states = []
 
+        # Work that is queued up while parsing, to be done in bulk once parsing is
+        # complete. Maps an element handler to the list of items it has deferred.
+        # NB This is not included in pushed/popped state, as it spans the whole document
+        self.deferred = {}
+
+    def defer(self, handler, item):
+        """
+        Queue an item to be passed to ``handler.resolve_deferred`` at the end of parsing,
+        so that the handler can process all of its items together (e.g. in a single query)
+        """
+        self.deferred.setdefault(handler, []).append(item)
+
+    def resolve_deferred(self):
+        deferred, self.deferred = self.deferred, {}
+        for handler, items in deferred.items():
+            handler.resolve_deferred(items)
+
     def push(self):
         self.pushed_states.append(
             {
@@ -235,19 +252,45 @@ class ExternalLinkElementHandler(LinkElementHandler):
 
 class PageLinkElementHandler(LinkElementHandler):
     def get_attribute_data(self, attrs):
-        try:
-            page = Page.objects.get(id=attrs["id"]).specific
-        except Page.DoesNotExist:
-            # retain ID so that it's still identified as a page link (albeit a broken one)
-            return {"id": int(attrs["id"]), "url": None, "parentId": None}
+        # The URL and parent ID are filled in by resolve_deferred, once all of the page
+        # links in the document are known, so that they can be looked up in bulk.
+        # Until then (and if the page no longer exists), retain the ID so that it's still
+        # identified as a page link (albeit a broken one)
+        return {"id": int(attrs["id"]), "url": None, "parentId": None}
 
-        parent_page = page.get_parent()
+    def handle_starttag(self, name, attrs, state, contentstate):
+        super().handle_starttag(name, attrs, state, contentstate)
+        entity = contentstate.entity_map[contentstate.entity_count - 1]
+        state.defer(self, entity.data)
 
-        return {
-            "id": page.id,
-            "url": page.url,
-            "parentId": parent_page.id if parent_page else None,
+    def resolve_deferred(self, entity_data_list):
+        page_ids = {data["id"] for data in entity_data_list}
+        pages_by_id = {
+            page.id: page
+            for page in Page.objects.filter(id__in=page_ids)
+            .defer_streamfields()
+            .specific()
         }
+
+        # Parents are identified by their tree path, so can be looked up with one query
+        # regardless of the number of pages (and not at all if no page has one)
+        parent_paths = {
+            page.path[: -Page.steplen]
+            for page in pages_by_id.values()
+            if page.depth > 1
+        }
+        parent_ids_by_path = (
+            dict(Page.objects.filter(path__in=parent_paths).values_list("path", "id"))
+            if parent_paths
+            else {}
+        )
+
+        for data in entity_data_list:
+            page = pages_by_id.get(data["id"])
+            if page is None:
+                continue
+            data["url"] = page.url
+            data["parentId"] = parent_ids_by_path.get(page.path[: -Page.steplen])
 
 
 class AtomicBlockEntityElementHandler:
@@ -447,3 +490,4 @@ class HtmlToContentStateHandler(HTMLParser):
         if not self.state.has_preceding_nonatomic_block:
             add_paragraph_block(self.state, self.contentstate)
         super().close()
+        self.state.resolve_deferred()

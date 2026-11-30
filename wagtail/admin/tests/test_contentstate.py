@@ -1,7 +1,9 @@
 import json
 from unittest.mock import patch
 
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from draftjs_exporter import DOM, HTMLExporter
 
 from wagtail.admin.rich_text.converters.contentstate import (
@@ -9,6 +11,7 @@ from wagtail.admin.rich_text.converters.contentstate import (
     persist_key_for_block,
 )
 from wagtail.embeds.models import Embed
+from wagtail.models import Page, Site
 from wagtail.test.utils import PageFixturesMixin
 
 
@@ -654,6 +657,62 @@ class TestHtmlToContentState(PageFixturesMixin, TestCase):
                 ],
             },
         )
+
+    def test_multiple_page_links(self):
+        pages = list(Page.objects.filter(depth__gt=1).order_by("path")[:4])
+        self.assertEqual(len(pages), 4)
+        root_page = Page.objects.get(depth=1)
+        links = " ".join(
+            f'<a linktype="page" id="{page_id}">link</a>'
+            for page_id in [page.id for page in pages] + [root_page.id, 9999]
+        )
+        converter = ContentstateConverter(features=["link"])
+        result = json.loads(converter.from_database_format(f"<p>{links}</p>"))
+
+        entity_data = [
+            result["entityMap"][str(index)]["data"] for index in range(len(pages) + 2)
+        ]
+        self.assertEqual(
+            entity_data,
+            [
+                {
+                    "id": page.id,
+                    "url": page.specific.url,
+                    "parentId": page.get_parent().id,
+                }
+                for page in pages
+            ]
+            + [
+                {"id": root_page.id, "url": None, "parentId": None},
+                {"id": 9999, "url": None, "parentId": None},
+            ],
+        )
+
+    def test_page_links_query_count_does_not_depend_on_number_of_links(self):
+        parent = Page.objects.get(id=2)
+        pages = [
+            parent.add_child(instance=Page(title=f"Page {i}", slug=f"page-{i}"))
+            for i in range(4)
+        ]
+        converter = ContentstateConverter(features=["link"])
+
+        def html_with_links(count):
+            links = " ".join(
+                f'<a linktype="page" id="{page.id}">link</a>' for page in pages[:count]
+            )
+            return f"<p>{links}</p>"
+
+        # Reading the site root paths is a separate cost incurred per link when
+        # generating URLs, so keep it out of the count
+        with patch.object(
+            Site, "get_site_root_paths", return_value=Site.get_site_root_paths()
+        ):
+            with CaptureQueriesContext(connection) as one_link:
+                converter.from_database_format(html_with_links(1))
+            with CaptureQueriesContext(connection) as many_links:
+                converter.from_database_format(html_with_links(4))
+
+        self.assertEqual(len(many_links), len(one_link))
 
     def test_document_link(self):
         converter = ContentstateConverter(features=["document-link"])

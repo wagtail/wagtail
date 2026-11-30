@@ -1,7 +1,9 @@
 from unittest.mock import patch
 
 from django.core.files.base import ContentFile
+from django.db import connection
 from django.test import SimpleTestCase, TestCase
+from django.test.utils import CaptureQueriesContext
 from draftjs_exporter import MarkdownParseError
 
 from wagtail.admin.rich_text.converters.db_html import DbHTMLConverter
@@ -10,6 +12,7 @@ from wagtail.documents.models import Document
 from wagtail.embeds.exceptions import EmbedException
 from wagtail.images import get_image_model
 from wagtail.images.tests.utils import get_test_image_file
+from wagtail.models import Site
 from wagtail.test.utils import Page
 
 
@@ -232,6 +235,34 @@ class TestDbHtmlToMarkdown(TestCase):
         self.assertEqual(
             self.convert(html),
             "[home](wagtail://page?id=%d)\n\n" % page.id,
+        )
+
+    def test_page_link_resolved_query_count_does_not_depend_on_number_of_links(self):
+        parent = Page.objects.get(id=2)
+        pages = [
+            parent.add_child(instance=Page(title=f"Page {i}", slug=f"page-{i}"))
+            for i in range(3)
+        ]
+
+        def html_with_links(count):
+            links = " ".join(
+                f'<a linktype="page" id="{page.id}">link</a>' for page in pages[:count]
+            )
+            return f"<p>{links}</p>"
+
+        # Reading the site root paths is a separate cost incurred per link when
+        # generating URLs, so keep it out of the count
+        with patch.object(
+            Site, "get_site_root_paths", return_value=Site.get_site_root_paths()
+        ):
+            with CaptureQueriesContext(connection) as one_link:
+                self.convert(html_with_links(1), resolved=True)
+            with CaptureQueriesContext(connection) as many_links:
+                result = self.convert(html_with_links(3), resolved=True)
+
+        self.assertEqual(len(many_links), len(one_link))
+        self.assertEqual(
+            result, " ".join(f"[link]({page.url})" for page in pages) + "\n\n"
         )
 
     def test_page_link_dangling_id_preserved_in_db_markdown(self):
