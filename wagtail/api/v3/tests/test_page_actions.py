@@ -393,6 +393,51 @@ class TestV3PageCopy(TestV3PageActionsBase):
             ],
         )
 
+    def test_copy_as_editor_without_descendant_edit_permission(self):
+        """
+        If a user has edit permission for a page but not for all of its descendants - which can happen
+        if they have "add" permission and own the root page but descendants are owned by other users -
+        they should only be able to copy the page itself, without its subpages.
+        """
+        editor = self.login_with_permissions(Page.PERMISSION_CODENAMES.ADD)
+        superuser = self.create_superuser(username="superuser", password="password")
+
+        page_to_copy = self.add_simple_page(
+            self.home_page,
+            title="Movable",
+            slug="movable",
+            live=False,
+            owner=editor,
+        )
+        self.add_simple_page(
+            page_to_copy,
+            title="Child 1",
+            slug="child-1",
+            owner=editor,
+        )
+        self.add_simple_page(
+            page_to_copy,
+            title="Child 2",
+            slug="child-2",
+            owner=superuser,
+        )
+        move_target = self.add_simple_page(
+            self.home_page,
+            title="Move Target",
+            slug="move-target",
+            owner=editor,
+        )
+        response = self.post(
+            page_to_copy,
+            {"destination_id": move_target.pk, "recursive": True, "keep_live": False},
+        )
+        self.assertEqual(response.status_code, 403)
+        response = self.post(
+            page_to_copy,
+            {"destination_id": move_target.pk, "recursive": False, "keep_live": False},
+        )
+        self.assertEqual(response.status_code, 201)
+
 
 class TestV3PageMove(TestV3PageActionsBase):
     # Moving a leaf, non-live page owned by the user only requires "add"

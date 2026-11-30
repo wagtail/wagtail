@@ -2588,8 +2588,12 @@ class PagePermissionTester:
         """
         return self.can_delete(ignore_bulk=True)
 
-    def can_copy(self):
-        return self.can_edit()
+    def can_copy(self, recursive=False):
+        if not recursive:
+            return self.can_edit()
+        else:
+            pages = self.page.get_descendants(inclusive=True).prefetch_workflow_states()
+            return all(p.permissions_for_user(self.user).can_edit() for p in pages)
 
     def can_move_to(self, destination):
         # reject the logically impossible cases first
@@ -2636,7 +2640,7 @@ class PagePermissionTester:
             return True
 
     def can_copy_to(self, destination, recursive=False):
-        if not self.can_copy():
+        if not self.can_copy(recursive=recursive):
             return False
 
         # reject the logically impossible cases first
