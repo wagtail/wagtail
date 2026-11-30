@@ -177,8 +177,8 @@ def get_snippet(
         ),
         pk=unquote(pk),
     )
-    # The router requires authentication, so draft reads are always allowed
     if version == "draft" and issubclass(model, DraftStateMixin):
+        _check_can_view_revisions(request, instance)
         return instance.get_latest_revision_as_object()
     return instance
 
