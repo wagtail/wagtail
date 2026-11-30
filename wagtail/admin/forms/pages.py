@@ -42,7 +42,9 @@ class CopyForm(forms.Form):
         )
         pages_to_copy = self.page.get_descendants(inclusive=True)
         subpage_count = pages_to_copy.count() - 1
-        if subpage_count > 0:
+        if subpage_count > 0 and self.page.permissions_for_user(self.user).can_copy(
+            recursive=True
+        ):
             self.fields["copy_subpages"] = forms.BooleanField(
                 required=False,
                 initial=True,
@@ -97,6 +99,8 @@ class CopyForm(forms.Form):
         # creating an alias requires publish permission
         is_publishing = cleaned_data.get("publish_copies") or cleaned_data.get("alias")
 
+        recursive = cleaned_data.get("copy_subpages", False)
+
         # If the user requested to publish the copies, check they're allowed to publish at the destination
         if (
             is_publishing
@@ -112,7 +116,9 @@ class CopyForm(forms.Form):
             )
 
         # check if user is allowed to copy the pages.
-        if not self.page.permissions_for_user(self.user).can_copy_to(parent_page):
+        if not self.page.permissions_for_user(self.user).can_copy_to(
+            parent_page, recursive=recursive
+        ):
             self._errors["new_parent_page"] = self.error_class(
                 [
                     _('You do not have permission to copy to page "%(page_title)s"')
@@ -136,7 +142,7 @@ class CopyForm(forms.Form):
             del cleaned_data["new_slug"]
 
         # Don't allow recursive copies into self
-        if cleaned_data.get("copy_subpages") and (
+        if recursive and (
             self.page == parent_page or parent_page.is_descendant_of(self.page)
         ):
             self._errors["new_parent_page"] = self.error_class(
