@@ -1,4 +1,5 @@
 from django.contrib.admin.utils import quote
+from django.contrib.auth.models import Group, Permission
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -59,6 +60,32 @@ class TestV3SnippetDetail(TestV3SnippetDetailBase):
             status_code=403,
             detail_contains="Permission denied",
         )
+
+    def test_user_with_view_permission_can_view(self):
+        user = self.create_user(username="viewer", password="password")
+        snippet_viewers = Group.objects.create(name="Snippet viewers")
+        snippet_viewers.permissions.add(Permission.objects.get(codename="view_advert"))
+        user.groups.add(snippet_viewers)
+        self.login(username="viewer", password="password")
+
+        response = self.get_response(self.advert.pk)
+        self.assertEqual(response.status_code, 200)
+        content = response.json()
+        self.assertEqual(content["text"], "Advert 1")
+
+    def test_user_with_change_permission_can_view(self):
+        user = self.create_user(username="editor", password="password")
+        snippet_editors = Group.objects.create(name="Snippet editors")
+        snippet_editors.permissions.add(
+            Permission.objects.get(codename="change_advert")
+        )
+        user.groups.add(snippet_editors)
+        self.login(username="editor", password="password")
+
+        response = self.get_response(self.advert.pk)
+        self.assertEqual(response.status_code, 200)
+        content = response.json()
+        self.assertEqual(content["text"], "Advert 1")
 
     def test_unknown_pk_returns_404(self):
         self.login()
@@ -226,6 +253,45 @@ class TestV3SnippetDetailVersion(TestV3Base, WagtailTestUtils, TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["text"], "Advert 1")
+
+    def test_user_with_change_permission_can_view_draft(self):
+        snippet = FullFeaturedSnippet.objects.create(text="Published text")
+        superuser = self.create_superuser(username="admin", password="password")
+        snippet.text = "Draft text"
+        snippet.save_revision(user=superuser)
+
+        user = self.create_user(username="editor", password="password")
+        snippet_editors = Group.objects.create(name="Snippet editors")
+        snippet_editors.permissions.add(
+            Permission.objects.get(codename="change_fullfeaturedsnippet")
+        )
+        user.groups.add(snippet_editors)
+        self.login(username="editor", password="password")
+
+        response = self.get_response(snippet.pk, version="draft")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["text"], "Draft text")
+
+    def test_user_with_only_view_permission_gets_403(self):
+        snippet = FullFeaturedSnippet.objects.create(text="Published text")
+        superuser = self.create_superuser(username="admin", password="password")
+        snippet.text = "Draft text"
+        snippet.save_revision(user=superuser)
+
+        user = self.create_user(username="viewer", password="password")
+        snippet_viewers = Group.objects.create(name="Snippet viewers")
+        snippet_viewers.permissions.add(
+            Permission.objects.get(codename="view_fullfeaturedsnippet")
+        )
+        user.groups.add(snippet_viewers)
+        self.login(username="viewer", password="password")
+
+        response = self.get_response(snippet.pk, version="draft")
+        self.assert_problem_response(
+            response,
+            status_code=403,
+            detail_contains="Permission denied",
+        )
 
     def test_version_invalid_value_gives_error(self):
         snippet = FullFeaturedSnippet.objects.create(text="Published text")
