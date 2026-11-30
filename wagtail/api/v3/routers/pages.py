@@ -309,6 +309,7 @@ def get_page(
 ):
     page = get_object_or_404(get_pages_queryset(request), pk=page_id)
     if version == "draft" and request.user.is_authenticated:
+        _check_can_view_revisions(request, page)
         return page.get_latest_revision_as_object()
     return page.specific
 
