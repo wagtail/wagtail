@@ -374,3 +374,36 @@ class TestGetFieldUpdatesForResave(TestCase):
                 ("speakers-1-awards-0-id", str(award_3.id)),
             ],
         )
+
+    def test_get_field_updates_for_resave_on_create_with_existing_child_ids(self):
+        original = MultiSectionRichTextSnippet()
+        section_1 = original.sections.create(body="<p>Initial body 1</p>")
+        original.save()
+
+        form = SnippetForm(
+            nested_form_data(
+                {
+                    "sections": inline_formset(
+                        [
+                            {
+                                "id": str(section_1.id),
+                                "body": rich_text("<p>Section 1 body</p>"),
+                            },
+                        ],
+                        initial=1,
+                    )
+                }
+            )
+        )
+        self.assertTrue(form.is_valid())
+        copied = form.save()
+        copied_section = copied.sections.get()
+        self.assertNotEqual(copied_section.id, section_1.id)
+        self.assertEqual(original.sections.count(), 1)
+        self.assertEqual(original.sections.first().id, section_1.id)
+        self.assertCountEqual(
+            form.get_field_updates_for_resave(),
+            [
+                ("sections-0-id", str(copied_section.id)),
+            ],
+        )
