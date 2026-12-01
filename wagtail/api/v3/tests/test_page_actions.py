@@ -1101,3 +1101,43 @@ class TestV3PageCopyForTranslation(TestV3PageActionsBase):
             status_code=404,
             detail_contains="Internationalization is not enabled.",
         )
+
+    def test_copy_as_editor_without_descendant_edit_permission(self):
+        """
+        If a user has edit permission for a page but not for all of its descendants - which can happen
+        if they have "add" permission and own the root page but descendants are owned by other users -
+        they should only be able to copy the page itself, without its subpages.
+        """
+        editor = self.login_with_permissions(Page.PERMISSION_CODENAMES.ADD)
+        self.grant_submit_translation(editor)
+        superuser = self.create_superuser(username="superuser", password="password")
+
+        self.home_page.copy_for_translation(self.french)
+
+        page_to_copy = self.add_simple_page(
+            self.home_page,
+            title="Copiable",
+            slug="copiable",
+            live=False,
+            owner=editor,
+        )
+        self.add_simple_page(
+            page_to_copy,
+            title="Child 1",
+            slug="child-1",
+            owner=editor,
+        )
+        self.add_simple_page(
+            page_to_copy,
+            title="Child 2",
+            slug="child-2",
+            owner=superuser,
+        )
+
+        response = self.post(page_to_copy, {"locale": "fr", "recursive": True})
+        self.assert_problem_response(response, status_code=403)
+        response = self.post(page_to_copy, {"locale": "fr", "recursive": False})
+        self.assertEqual(response.status_code, 201)
+        copied_page = page_to_copy.get_translation(self.french)
+        self.assertIsNotNone(copied_page)
+        self.assertEqual(copied_page.get_children().count(), 0)
