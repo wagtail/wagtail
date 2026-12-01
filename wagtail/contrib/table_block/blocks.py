@@ -153,14 +153,19 @@ class TableBlock(FieldBlock):
         (such as "renderer", which could open up an XSS vulnerability)
         """
         if value and value.get("cell"):
-            value["cell"] = [
-                {
-                    k: v
-                    for k, v in meta.items()
-                    if k in ["row", "col", "className", "hidden"]
-                }
-                for meta in value["cell"]
-            ]
+            value["cell"] = (
+                [
+                    {
+                        k: v
+                        for k, v in meta.items()
+                        if k in ["row", "col", "className", "hidden"]
+                    }
+                    for meta in value["cell"]
+                    if isinstance(meta, dict)
+                ]
+                if isinstance(value["cell"], list)
+                else []
+            )
 
     def clean(self, value):
         if not value:
