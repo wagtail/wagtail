@@ -33,8 +33,12 @@ class SubmitTranslationView(SingleObjectMixin, TemplateView):
 
     def get_form(self):
         if self.request.method == "POST":
-            return SubmitTranslationForm(self.object, self.request.POST)
-        return SubmitTranslationForm(self.object)
+            return SubmitTranslationForm(
+                self.object, self.request.POST, user=getattr(self.request, "user", None)
+            )
+        return SubmitTranslationForm(
+            self.object, user=getattr(self.request, "user", None)
+        )
 
     def get_success_url(self, translated_object=None):
         raise NotImplementedError
@@ -54,6 +58,10 @@ class SubmitTranslationView(SingleObjectMixin, TemplateView):
         if form.is_valid():
             include_subtree = form.cleaned_data["include_subtree"]
             user = request.user
+            if isinstance(self.object, Page) and not self.object.permissions_for_user(
+                self.request.user
+            ).can_copy(recursive=include_subtree):
+                raise PermissionDenied
 
             with transaction.atomic():
                 for locale in form.cleaned_data["locales"]:
