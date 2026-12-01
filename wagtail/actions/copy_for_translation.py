@@ -90,7 +90,7 @@ class CopyPageForTranslationAction(BaseAction):
                         "You do not have permission to submit a translation for this page."
                     )
 
-        if self.copy_parents and self.user:
+        if self.user and not skip_permission_checks and self.copy_parents:
             ancestors = (
                 self.page.get_ancestors(inclusive=False)
                 .exclude(depth=1)
