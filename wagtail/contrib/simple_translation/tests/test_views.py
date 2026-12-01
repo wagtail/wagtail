@@ -293,6 +293,66 @@ class TestSubmitPageTranslationView(WagtailTestUtils, TestCase):
             "Sorry, you do not have permission to access this area.",
         )
 
+    def test_as_editor_without_descendant_edit_permission(self):
+        """
+        If a user has edit permission for a page but not for all of its descendants - which can happen
+        if they have "add" permission and own the root page but descendants are owned by other users -
+        they should still be able to copy their own page for translation but not its subpages.
+        """
+        # create an editor user, with the submit translation permission
+        user = self.create_user("editor")
+        editors = Group.objects.get(name="Editors")
+        editors.permissions.add(self.perm_submit_translation)
+        # Remove "edit" permission from the editors group so that they only have "add" permission
+        editors.page_permissions.filter(permission__codename="change_page").delete()
+        user.groups.add(editors)
+
+        # assign ownership of blog index to the editor user
+        self.en_blog_index.owner = user
+        self.en_blog_index.save()
+        # assign ownership of blog post to another user
+        self.en_blog_post.owner = self.create_user("other_user")
+        self.en_blog_post.save()
+
+        submit_url = reverse(
+            "simple_translation:submit_page_translation", args=(self.en_blog_index.id,)
+        )
+
+        self.client.force_login(user)
+        response = self.client.get(submit_url)
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+
+        # include_subtree should be a hidden field, set to false
+        self.assertIn("include_subtree", response.context["form"].fields)
+        self.assertTrue(
+            response.context["form"].fields["include_subtree"].widget.is_hidden
+        )
+        self.assertFalse(response.context["form"].fields["include_subtree"].initial)
+
+        de = Locale.objects.get(language_code="de").id
+        data = {"locales": [de], "include_subtree": True}
+        response = self.client.post(submit_url, data)
+        # The response should indicate that the user does not have permission to include the subtree
+        self.assertEqual(response.status_code, HTTPStatus.FOUND)
+        self.assertEqual(
+            response.context["message"],
+            "Sorry, you do not have permission to access this area.",
+        )
+        # Copy should not be created
+        self.de_homepage.refresh_from_db()
+        self.assertEqual(self.de_homepage.get_children().count(), 0)
+
+        # Retry without include_subtree
+        data = {"locales": [de], "include_subtree": False}
+        response = self.client.post(submit_url, data)
+
+        self.de_homepage.refresh_from_db()
+        translated_page = self.de_homepage.get_children().first()
+        self.assertRedirects(
+            response, reverse("wagtailadmin_pages:edit", args=[translated_page.id])
+        )
+        self.assertEqual(translated_page.get_children().count(), 0)
+
 
 @override_settings(
     LANGUAGES=[

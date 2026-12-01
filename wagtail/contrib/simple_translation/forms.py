@@ -45,6 +45,7 @@ class SubmitTranslationForm(forms.Form):
     )
 
     def __init__(self, instance, *args, **kwargs):
+        user = kwargs.pop("user", None)
         super().__init__(*args, **kwargs)
 
         hide_include_subtree = True
@@ -52,8 +53,14 @@ class SubmitTranslationForm(forms.Form):
 
         if isinstance(instance, Page):
             descendant_count = instance.get_descendants().count()
+            can_copy_descendants = descendant_count > 0
+            if user:
+                can_copy_descendants = (
+                    can_copy_descendants
+                    and instance.permissions_for_user(user).can_copy(recursive=True)
+                )
 
-            if descendant_count > 0:
+            if can_copy_descendants:
                 hide_include_subtree = False
                 self.fields["include_subtree"].label = ngettext(
                     "Include subtree (%(descendant_count)s page)",
