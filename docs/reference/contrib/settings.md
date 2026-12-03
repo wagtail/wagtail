@@ -200,12 +200,11 @@ context processor to your settings:
 ```python
 TEMPLATES = [
     {
-        ...
-
+        'BACKEND': 'django.template.backends.django.DjangoTemplates',
+        # Keep your other template settings here.
         'OPTIONS': {
             'context_processors': [
-                ...
-
+                # Keep your existing context processors here.
                 'wagtail.contrib.settings.context_processors.settings',
             ]
         }
@@ -252,15 +251,13 @@ Jinja2 settings:
 
 ```python
 TEMPLATES = [
-    ...
-
+    # Keep your other template backends here.
     {
         'BACKEND': 'django.template.backends.jinja2.Jinja2',
         'APP_DIRS': True,
         'OPTIONS': {
             'extensions': [
-                ...
-
+                # Keep your existing extensions here.
                 'wagtail.contrib.settings.jinja2tags.settings',
             ],
         },
