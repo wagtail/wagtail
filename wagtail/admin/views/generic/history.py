@@ -212,16 +212,24 @@ class HistoryView(PermissionCheckedMixin, BaseObjectMixin, BaseListingView):
 
     @cached_property
     def columns(self):
+        can_edit = self.user_can_edit()
+        can_view_revisions = self.user_can_view_revisions()
         return [
             ActionColumn(
                 "message",
                 label=gettext_lazy("Action"),
                 object=self.object,
                 url_names={
-                    "edit": self.edit_url_name,
-                    "revisions_view": self.revisions_view_url_name,
-                    "revisions_revert": self.revisions_revert_url_name,
-                    "revisions_compare": self.revisions_compare_url_name,
+                    "edit": self.edit_url_name if can_edit else None,
+                    "revisions_view": (
+                        self.revisions_view_url_name if can_view_revisions else None
+                    ),
+                    "revisions_revert": (
+                        self.revisions_revert_url_name if can_edit else None
+                    ),
+                    "revisions_compare": (
+                        self.revisions_compare_url_name if can_view_revisions else None
+                    ),
                     "revisions_unschedule": self.revisions_unschedule_url_name,
                 },
                 user_can_unschedule=self.user_can_unschedule(),
@@ -268,16 +276,18 @@ class HistoryView(PermissionCheckedMixin, BaseObjectMixin, BaseListingView):
 
     @cached_property
     def header_buttons(self):
+        if not (edit_url := self.get_edit_url(self.object)):
+            return []
         return [
             HeaderButton(
                 label=gettext("Edit"),
-                url=self.get_edit_url(self.object),
+                url=edit_url,
                 icon_name="edit",
             ),
         ]
 
     def get_edit_url(self, instance):
-        if self.edit_url_name:
+        if self.edit_url_name and self.user_can_edit():
             return reverse(self.edit_url_name, args=(quote(instance.pk),))
 
     def get_history_url(self, instance):
@@ -294,8 +304,14 @@ class HistoryView(PermissionCheckedMixin, BaseObjectMixin, BaseListingView):
     def get_index_results_url(self):
         return self.get_history_results_url(self.object)
 
+    def user_can_edit(self):
+        return self.user_has_permission_for_instance("change", self.object)
+
+    def user_can_view_revisions(self):
+        return self.user_has_permission_for_instance("change", self.object)
+
     def user_can_unschedule(self):
-        return self.user_has_permission("publish")
+        return self.user_has_permission_for_instance("publish", self.object)
 
     @cached_property
     def verbose_name_plural(self):

@@ -3,6 +3,7 @@ import swapper
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy
 
 from wagtail.admin.views.generic import history
@@ -92,8 +93,21 @@ class PageHistoryView(GenericPageBreadcrumbsMixin, history.HistoryView):
     def get_page_subtitle(self):
         return self.object.get_admin_display_title()
 
+    @cached_property
+    def page_permissions(self):
+        return self.object.permissions_for_user(self.request.user)
+
+    def user_can_edit(self):
+        return self.page_permissions.can_edit()
+
+    def user_can_view_revisions(self):
+        permissions = self.page_permissions
+        return permissions.can_view_revisions() and (
+            permissions.can_publish() or permissions.can_edit()
+        )
+
     def user_can_unschedule(self):
-        return self.object.permissions_for_user(self.request.user).can_unschedule()
+        return self.page_permissions.can_unschedule()
 
     def get_base_queryset(self):
         queryset = PageLogEntry.objects.filter(page=self.object)
