@@ -576,6 +576,40 @@ class TestSearchFields(WagtailTestUtils, TestCase):
         self.assertNotContains(response, "Food")
 
 
+class TestCustomPermissionPolicy(WagtailTestUtils, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.allowed = SearchTestModel.objects.create(title="Hello World")
+        cls.readonly = SearchTestModel.objects.create(title="[READONLY] Hello")
+        SearchTestModel.objects.create(title="[RESTRICTED] Hello")
+
+    def setUp(self):
+        self.login()
+
+    def test_index_view_filters_and_checks_instances(self):
+        for params in [{}, {"q": "Hello"}]:
+            with self.subTest(params=params):
+                response = self.client.get(reverse("searchtest:index"), params)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    sorted(response.context["object_list"], key=lambda obj: obj.pk),
+                    [self.allowed, self.readonly],
+                )
+
+        response = self.client.get(reverse("searchtest:index"))
+        soup = self.get_soup(response.content)
+        for obj, has_access in [(self.allowed, True), (self.readonly, False)]:
+            pk = quote(obj.pk)
+            for url_name in ["edit", "delete"]:
+                with self.subTest(obj=obj, url_name=url_name):
+                    url = reverse(f"searchtest:{url_name}", args=(pk,))
+                    links = soup.select(f'a[href="{url}"]')
+                    self.assertEqual(bool(links), has_access)
+            with self.subTest(obj=obj, url_name="copy"):
+                url = reverse("searchtest:copy", args=(pk,))
+                self.assertTrue(soup.select(f'a[href="{url}"]'))
+
+
 class TestListExport(WagtailTestUtils, TestCase):
     def setUp(self):
         self.user = self.login()
