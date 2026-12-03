@@ -401,11 +401,14 @@ class CreateEditViewOptionalFeaturesMixin:
         if self.request.method != "POST":
             return actions
 
-        if self.draftstate_enabled and (
-            not self.permission_policy
-            or self.permission_policy.user_has_permission(self.request.user, "publish")
-        ):
-            actions.append("publish")
+        if self.draftstate_enabled:
+            instance = self.instance_for_permission
+            if instance is None:
+                can_publish = self.user_has_permission("publish")
+            else:
+                can_publish = self.user_has_permission_for_instance("publish", instance)
+            if can_publish:
+                actions.append("publish")
 
         if self.workflow_enabled:
             actions.append("submit")
