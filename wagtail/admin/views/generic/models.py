@@ -302,22 +302,40 @@ class IndexView(
 
         return columns
 
+    def get_base_queryset(self):
+        actions = self.any_permission_required or (
+            [self.permission_required] if self.permission_required else None
+        )
+        if self.queryset is None and self.permission_policy and actions:
+            return self.permission_policy.instances_user_has_any_permission_for(
+                self.request.user, actions
+            )
+        return super().get_base_queryset()
+
     def get_edit_url(self, instance):
-        if self.edit_url_name and self.user_has_permission("change"):
+        if self.edit_url_name and self.user_has_permission_for_instance(
+            "change", instance
+        ):
             return reverse(self.edit_url_name, args=(quote(instance.pk),))
 
     def get_copy_url(self, instance):
-        if self.copy_url_name and self.user_has_permission("add"):
+        if (
+            self.copy_url_name
+            and self.user_has_permission("add")
+            and self.user_has_any_permission_for_instance(["change", "view"], instance)
+        ):
             return reverse(self.copy_url_name, args=(quote(instance.pk),))
 
     def get_inspect_url(self, instance):
-        if self.inspect_url_name and self.user_has_any_permission(
-            {"add", "change", "delete", "view"}
+        if self.inspect_url_name and self.user_has_any_permission_for_instance(
+            ["add", "change", "delete", "view"], instance
         ):
             return reverse(self.inspect_url_name, args=(quote(instance.pk),))
 
     def get_delete_url(self, instance):
-        if self.delete_url_name and self.user_has_permission("delete"):
+        if self.delete_url_name and self.user_has_permission_for_instance(
+            "delete", instance
+        ):
             return reverse(self.delete_url_name, args=(quote(instance.pk),))
 
     def get_reorder_url(self):

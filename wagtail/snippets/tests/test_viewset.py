@@ -1892,6 +1892,19 @@ class TestCustomPermissionPolicy(BaseSnippetViewSetTests):
                 response = getattr(self.client, method)(self.get_url(view_name, args))
                 self.assertRedirects(response, reverse("wagtailadmin_home"))
 
+    def test_index_view_with_custom_queryset_using_policy(self):
+        self.model.objects.create(text="[RESTRICTED] Hello World")
+        readonly = self.model.objects.create(text="[READONLY] Hello World")
+
+        for params in [{}, {"q": "Hello"}]:
+            with self.subTest(params=params):
+                response = self.client.get(self.get_url("list"), params)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    sorted(response.context["object_list"], key=lambda obj: obj.pk),
+                    [self.object, readonly],
+                )
+
     def test_registered_policy(self):
         permission_policy = policy_registry.get_by_type(self.model)
         self.assertIsInstance(permission_policy, FullFeaturedPermissionPolicy)
