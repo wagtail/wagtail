@@ -268,11 +268,7 @@ class CreateEditViewOptionalFeaturesMixin:
     confirm_workflow_cancellation_url_name = None
 
     def setup(self, request, *args, **kwargs):
-        # Need to set these here as they are used in get_object()
-        self.request = request
-        self.args = args
-        self.kwargs = kwargs
-
+        super().setup(request, *args, **kwargs)
         self.preview_enabled = self.model and issubclass(self.model, PreviewableMixin)
         self.revision_enabled = self.model and issubclass(self.model, RevisionMixin)
         self.draftstate_enabled = self.model and issubclass(self.model, DraftStateMixin)
@@ -284,14 +280,19 @@ class CreateEditViewOptionalFeaturesMixin:
         self.autosave_interval = getattr(settings, "WAGTAIL_AUTOSAVE_INTERVAL", 500)
         self.autosave_enabled = self.revision_enabled and self.autosave_interval > 0
 
-        # Set the object before super().setup() as LocaleMixin.setup() needs it
-        self.object = self.get_object()
-        self.lock = self.get_lock()
-        self.locked_for_user = self.lock and self.lock.for_user(request.user)
-        super().setup(request, *args, **kwargs)
-        self.saving_as_draft = (
+    @cached_property
+    def lock(self):
+        return self.get_lock()
+
+    @cached_property
+    def locked_for_user(self):
+        return self.lock and self.lock.for_user(self.request.user)
+
+    @cached_property
+    def saving_as_draft(self):
+        return (
             self.draftstate_enabled
-            and request.method == "POST"
+            and self.request.method == "POST"
             and self.action in ("create", "edit")
         )
 

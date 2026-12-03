@@ -1905,6 +1905,25 @@ class TestCustomPermissionPolicy(BaseSnippetViewSetTests):
                     [self.object, readonly],
                 )
 
+    @override_settings(WAGTAIL_I18N_ENABLED=True)
+    def test_edit_view_translations(self):
+        translation = self.object.copy_for_translation(
+            Locale.objects.create(language_code="fr")
+        )
+        translation.save()
+        edit_url = self.get_url("edit", args=(quote(self.object.pk),))
+
+        response = self.client.get(edit_url)
+        self.assertEqual(
+            [item["url"] for item in response.context["translations"]],
+            [self.get_url("edit", args=(quote(translation.pk),))],
+        )
+
+        translation.text = "[RESTRICTED] Bonjour"
+        translation.save()
+        response = self.client.get(edit_url)
+        self.assertEqual(response.context["translations"], [])
+
     def test_registered_policy(self):
         permission_policy = policy_registry.get_by_type(self.model)
         self.assertIsInstance(permission_policy, FullFeaturedPermissionPolicy)

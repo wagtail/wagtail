@@ -19,7 +19,8 @@ from django.views.generic import TemplateView
 from django.views.generic.edit import (
     BaseCreateView,
     BaseDeleteView,
-    BaseUpdateView,
+    ModelFormMixin,
+    ProcessFormView,
 )
 
 from wagtail.actions import action_registry
@@ -554,17 +555,13 @@ class CreateView(
     submit_button_active_label = gettext_lazy("Creating…")
     actions = ["create"]
     sort_order_field = None
+    object = None
 
-    def setup(self, request, *args, **kwargs):
-        super().setup(request, *args, **kwargs)
-        self.action = self.get_action(request)
+    @cached_property
+    def action(self):
+        return self.get_action(self.request)
 
     def post(self, request, *args, **kwargs):
-        # BaseCreateView.post() would set self.object here, but some subclasses need
-        # to do that during setup() instead, so only do that if it hasn't already been set.
-        if not hasattr(self, "object"):
-            self.object = None
-
         form = self.get_form()
         if self.is_valid(form):
             return self.form_valid(form)
@@ -839,7 +836,8 @@ class EditView(
     BeforeAfterHookMixin,
     WagtailAdminTemplateMixin,
     JsonPostResponseMixin,
-    BaseUpdateView,
+    ModelFormMixin,
+    ProcessFormView,
 ):
     model = None
     form_class = None
@@ -862,9 +860,13 @@ class EditView(
     submit_button_active_label = gettext_lazy("Saving…")
     actions = ["edit"]
 
-    def setup(self, request, *args, **kwargs):
-        super().setup(request, *args, **kwargs)
-        self.action = self.get_action(request)
+    @cached_property
+    def object(self):
+        return self.get_object()
+
+    @cached_property
+    def action(self):
+        return self.get_action(self.request)
 
     def get_template_names(self):
         if self.hydrate_create_view:
@@ -872,11 +874,6 @@ class EditView(
         return super().get_template_names()
 
     def post(self, request, *args, **kwargs):
-        # BaseUpdateView.post() would set self.object here, but some subclasses need
-        # to do that during setup() instead, so only do that if it hasn't already been set.
-        if not hasattr(self, "object"):
-            self.object = self.get_object()
-
         form = self.get_form()
         if self.is_valid(form):
             return self.form_valid(form)
@@ -970,7 +967,9 @@ class EditView(
 
     @cached_property
     def can_delete(self):
-        return self.user_has_permission_for_instance("delete", self.object)
+        return self.user_has_permission_for_instance(
+            "delete", self.instance_for_permission
+        )
 
     @cached_property
     def header_more_buttons(self):
@@ -1013,7 +1012,13 @@ class EditView(
         return reverse(self.edit_url_name, args=(quote(self.object.pk),))
 
     def get_copy_url(self):
-        if self.copy_url_name and self.user_has_permission("add"):
+        if (
+            self.copy_url_name
+            and self.user_has_permission("add")
+            and self.user_has_any_permission_for_instance(
+                ["change", "view"], self.instance_for_permission
+            )
+        ):
             return reverse(self.copy_url_name, args=(quote(self.object.pk),))
 
     def get_delete_url(self):
@@ -1021,15 +1026,21 @@ class EditView(
             return reverse(self.delete_url_name, args=(quote(self.object.pk),))
 
     def get_history_url(self):
-        if self.history_url_name:
+        if self.history_url_name and self.user_has_any_permission_for_instance(
+            ["add", "change", "delete"], self.instance_for_permission
+        ):
             return reverse(self.history_url_name, args=(quote(self.object.pk),))
 
     def get_inspect_url(self):
-        if self.inspect_url_name:
+        if self.inspect_url_name and self.user_has_any_permission_for_instance(
+            ["add", "change", "delete", "view"], self.instance_for_permission
+        ):
             return reverse(self.inspect_url_name, args=(quote(self.object.pk),))
 
     def get_usage_url(self):
-        if self.usage_url_name:
+        if self.usage_url_name and self.user_has_permission_for_instance(
+            "change", self.instance_for_permission
+        ):
             return reverse(self.usage_url_name, args=[quote(self.object.pk)])
 
     def get_success_url(self):
@@ -1049,6 +1060,7 @@ class EditView(
                 "url": reverse(self.edit_url_name, args=[quote(translation.pk)]),
             }
             for translation in self.object.get_translations().select_related("locale")
+            if self.user_has_permission_for_instance("change", translation)
         ]
 
     def get_form_kwargs(self):
@@ -1206,17 +1218,23 @@ class DeleteView(
     page_title = gettext_lazy("Delete")
     success_message = gettext_lazy("%(model_name)s '%(object)s' deleted.")
 
-    def setup(self, request, *args, **kwargs):
-        super().setup(request, *args, **kwargs)
-        self.object = self.get_object()
+    @cached_property
+    def object(self):
+        return self.get_object()
+
+    @cached_property
+    def usage_url(self):
+        return self.get_usage_url()
+
+    @cached_property
+    def usage(self):
         # Get this here instead of the template so that we do not iterate through
         # the usage and potentially trigger a database query for each item
-        self.usage_url = self.get_usage_url()
-        self.usage = self.get_usage()
+        return self.get_usage()
 
     def get_object(self, queryset=None):
         # If the object has already been loaded, return it to avoid another query
-        if getattr(self, "object", None):
+        if "object" in self.__dict__:
             return self.object
 
         # SingleObjectMixin.get_object looks for the unquoted pk in self.kwargs,
@@ -1332,7 +1350,10 @@ class InspectView(PermissionCheckedMixin, WagtailAdminTemplateMixin, TemplateVie
         super().setup(request, *args, **kwargs)
         self.pk = self.kwargs[self.pk_url_kwarg]
         self.fields = self.get_fields()
-        self.object = self.get_object()
+
+    @cached_property
+    def object(self):
+        return self.get_object()
 
     def get_object(self, queryset=None):
         return get_object_or_404(self.model, pk=unquote(str(self.pk)))
@@ -1438,11 +1459,15 @@ class InspectView(PermissionCheckedMixin, WagtailAdminTemplateMixin, TemplateVie
         return [self.get_context_for_field(field_name) for field_name in self.fields]
 
     def get_edit_url(self):
-        if self.edit_url_name and self.user_has_permission("change"):
+        if self.edit_url_name and self.user_has_permission_for_instance(
+            "change", self.object
+        ):
             return reverse(self.edit_url_name, args=(quote(self.object.pk),))
 
     def get_delete_url(self):
-        if self.delete_url_name and self.user_has_permission("delete"):
+        if self.delete_url_name and self.user_has_permission_for_instance(
+            "delete", self.object
+        ):
             return reverse(self.delete_url_name, args=(quote(self.object.pk),))
 
     def get_context_data(self, **kwargs):

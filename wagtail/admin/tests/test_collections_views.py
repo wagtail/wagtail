@@ -421,20 +421,12 @@ class TestEditCollection(CollectionInstanceTestUtils, WagtailTestUtils, TestCase
     def test_marketing_user_no_change_permission(self):
         self.users_change_permission.delete()
         response = self.get(collection_id=self.marketing_collection.id)
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(
-            response.context["message"],
-            "Sorry, you do not have permission to access this area.",
-        )
+        self.assertEqual(response.status_code, 404)
 
     def test_marketing_user_no_change_permission_post(self):
         self.users_change_permission.delete()
         response = self.post(self.marketing_collection.id, {})
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(
-            response.context["message"],
-            "Sorry, you do not have permission to access this area.",
-        )
+        self.assertEqual(response.status_code, 404)
 
     def test_marketing_user_can_move_collection(self):
         # Retrieve edit form and check fields

@@ -581,7 +581,7 @@ class TestCustomPermissionPolicy(WagtailTestUtils, TestCase):
     def setUpTestData(cls):
         cls.allowed = SearchTestModel.objects.create(title="Hello World")
         cls.readonly = SearchTestModel.objects.create(title="[READONLY] Hello")
-        SearchTestModel.objects.create(title="[RESTRICTED] Hello")
+        cls.restricted = SearchTestModel.objects.create(title="[RESTRICTED] Hello")
 
     def setUp(self):
         self.login()
@@ -608,6 +608,35 @@ class TestCustomPermissionPolicy(WagtailTestUtils, TestCase):
             with self.subTest(obj=obj, url_name="copy"):
                 url = reverse("searchtest:copy", args=(pk,))
                 self.assertTrue(soup.select(f'a[href="{url}"]'))
+
+    def test_instance_views(self):
+        cases = [
+            (self.allowed, ["edit", "delete", "inspect"], []),
+            (self.readonly, ["inspect"], ["edit", "delete"]),
+            (self.restricted, [], ["edit", "delete", "inspect"]),
+        ]
+        for obj, allowed_views, denied_views in cases:
+            for view_name in allowed_views:
+                with self.subTest(obj=obj, view_name=view_name):
+                    url = reverse(f"searchtest:{view_name}", args=(quote(obj.pk),))
+                    response = self.client.get(url)
+                    self.assertEqual(response.status_code, 200)
+            for view_name in denied_views:
+                with self.subTest(obj=obj, view_name=view_name):
+                    url = reverse(f"searchtest:{view_name}", args=(quote(obj.pk),))
+                    response = self.client.get(url)
+                    self.assertRedirects(response, reverse("wagtailadmin_home"))
+
+    def test_inspect_view_buttons(self):
+        for obj, has_access in [(self.allowed, True), (self.readonly, False)]:
+            pk = quote(obj.pk)
+            response = self.client.get(reverse("searchtest:inspect", args=(pk,)))
+            soup = self.get_soup(response.content)
+            for url_name in ["edit", "delete"]:
+                with self.subTest(obj=obj, url_name=url_name):
+                    url = reverse(f"searchtest:{url_name}", args=(pk,))
+                    links = soup.select(f'a[href="{url}"]')
+                    self.assertEqual(bool(links), has_access)
 
 
 class TestListExport(WagtailTestUtils, TestCase):

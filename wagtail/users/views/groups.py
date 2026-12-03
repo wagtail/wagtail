@@ -143,7 +143,6 @@ class EditView(PermissionPanelFormsMixin, generic.EditView):
         Handle POST requests: instantiate a form instance with the passed
         POST variables and then check if it's valid.
         """
-        self.object = self.get_object()
         return self.process_form()
 
 
