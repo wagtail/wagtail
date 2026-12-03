@@ -240,7 +240,7 @@ class FormPage(AbstractEmailForm):
     ]
 
     def serve(self, request, *args, **kwargs):
-        if self.get_submissions().filter(user__pk=request.user.pk).exists()
+        if self.get_submissions().filter(user__pk=request.user.pk).exists():
             return render(
                 request,
                 self.template,
