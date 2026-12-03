@@ -37,7 +37,7 @@ from wagtail.images.tests.utils import get_test_image_file
 from wagtail.models import Locale, Workflow, WorkflowContentType
 from wagtail.permissions import policy_registry
 from wagtail.snippets.blocks import SnippetChooserBlock
-from wagtail.snippets.models import register_snippet
+from wagtail.snippets.models import get_editable_models, register_snippet
 from wagtail.snippets.views.snippets import SnippetViewSet
 from wagtail.snippets.widgets import AdminSnippetChooser
 from wagtail.test.testapp.models import (
@@ -1938,6 +1938,51 @@ class TestCustomPermissionPolicy(BaseSnippetViewSetTests):
                 self.assertEqual(
                     bool(soup.select(f'a[href="{unschedule_url}"]')), can_publish
                 )
+
+    def test_edit_view_publish_actions(self):
+        pk = quote(self.object.pk)
+        edit_url = self.get_url("edit", args=(pk,))
+        unpublish_url = self.get_url("unpublish", args=(pk,))
+        cases = [
+            ("Hello World", True),
+            ("[DENY publish] Hello World", False),
+        ]
+        for text, can_publish in cases:
+            with self.subTest(text=text):
+                self.model.objects.filter(pk=self.object.pk).update(text=text)
+                response = self.client.get(edit_url)
+                soup = self.get_soup(response.content)
+                self.assertEqual(
+                    bool(soup.select('button[name="action-publish"]')), can_publish
+                )
+                self.assertEqual(
+                    bool(soup.select(f'a[href="{unpublish_url}"]')), can_publish
+                )
+
+    def test_edit_view_cannot_publish_denied_instance(self):
+        self.model.objects.filter(pk=self.object.pk).update(
+            text="[DENY publish] Hello World"
+        )
+        response = self.client.post(
+            self.get_url("edit", args=(quote(self.object.pk),)),
+            {
+                "text": "Updated",
+                "country_code": "UK",
+                "some_number": 1,
+                "action-publish": "action-publish",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.object.refresh_from_db()
+        self.assertEqual(self.object.text, "[DENY publish] Hello World")
+        self.assertIsNone(self.object.live_revision)
+        self.assertEqual(self.object.latest_revision.content["text"], "Updated")
+
+    def test_get_editable_models(self):
+        self.assertIn(self.model, get_editable_models(self.user))
+        self.user.first_name = "[FORBIDDEN]"
+        self.user.save()
+        self.assertNotIn(self.model, get_editable_models(self.user))
 
     @override_settings(WAGTAIL_I18N_ENABLED=True)
     def test_edit_view_translations(self):
