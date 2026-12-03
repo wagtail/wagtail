@@ -295,7 +295,7 @@ class RestrictedInstancePermissionPolicy(ModelPermissionPolicy):
 
     def user_has_permission_for_instance(self, user, action, instance):
         value = getattr(instance, self.field_name)
-        if "[RESTRICTED]" in value:
+        if "[RESTRICTED]" in value or f"[DENY {action}]" in value:
             return False
         if "[READONLY]" in value and action != "view":
             return False
@@ -310,6 +310,9 @@ class RestrictedInstancePermissionPolicy(ModelPermissionPolicy):
         )
         if "view" not in actions:
             instances = instances.exclude(**{lookup: "[READONLY]"})
+        if len(actions) == 1:
+            [action] = actions
+            instances = instances.exclude(**{lookup: f"[DENY {action}]"})
         return instances
 
 

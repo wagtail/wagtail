@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from io import BytesIO
 from unittest import mock
 
@@ -1903,6 +1903,40 @@ class TestCustomPermissionPolicy(BaseSnippetViewSetTests):
                 self.assertEqual(
                     sorted(response.context["object_list"], key=lambda obj: obj.pk),
                     [self.object, readonly],
+                )
+
+    def test_history_view_actions(self):
+        revision_1 = self.object.save_revision(log_action=True)
+        revision_2 = self.object.save_revision(
+            log_action=True,
+            approved_go_live_at=now() + timedelta(days=1),
+        )
+        pk = quote(self.object.pk)
+        change_urls = [
+            self.get_url("edit", args=(pk,)),
+            self.get_url("revisions_revert", args=(pk, revision_1.id)),
+            self.get_url("revisions_view", args=(pk, revision_2.id)),
+            self.get_url("revisions_compare", args=(pk, revision_1.id, revision_2.id)),
+        ]
+        unschedule_url = self.get_url("revisions_unschedule", args=(pk, revision_2.id))
+
+        cases = [
+            ("Hello World", True, True),
+            ("[DENY change] Hello World", False, True),
+            ("[DENY publish] Hello World", True, False),
+        ]
+        for text, can_change, can_publish in cases:
+            with self.subTest(text=text):
+                self.model.objects.filter(pk=self.object.pk).update(text=text)
+                response = self.client.get(self.get_url("history", args=(pk,)))
+                self.assertEqual(response.status_code, 200)
+                soup = self.get_soup(response.content)
+                for url in change_urls:
+                    self.assertEqual(
+                        bool(soup.select(f'a[href="{url}"]')), can_change, url
+                    )
+                self.assertEqual(
+                    bool(soup.select(f'a[href="{unschedule_url}"]')), can_publish
                 )
 
     @override_settings(WAGTAIL_I18N_ENABLED=True)
