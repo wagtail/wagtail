@@ -263,11 +263,13 @@ class EditView(generic.EditView):
     error_message = gettext_lazy("The user could not be saved due to errors.")
     context_object_name = "user"
 
-    def setup(self, request, *args, **kwargs):
-        super().setup(request, *args, **kwargs)
-        self.object = self.get_object()
-        self.can_delete = user_can_delete_user(request.user, self.object)
-        self.editing_self = request.user == self.object
+    @cached_property
+    def can_delete(self):
+        return user_can_delete_user(self.request.user, self.object)
+
+    @cached_property
+    def editing_self(self):
+        return self.request.user == self.object
 
     def save_instance(self):
         instance = super().save_instance()

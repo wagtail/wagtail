@@ -24,6 +24,10 @@ class PermissionCheckedMixin:
     any_permission_required = None
 
     def dispatch(self, request, *args, **kwargs):
+        self.check_permissions()
+        return super().dispatch(request, *args, **kwargs)
+
+    def check_permissions(self):
         instance = self.instance_for_permission
 
         if self.permission_required is not None:
@@ -47,8 +51,6 @@ class PermissionCheckedMixin:
                 )
             if not has_permission:
                 raise PermissionDenied
-
-        return super().dispatch(request, *args, **kwargs)
 
     @property
     def instance_for_permission(self):
