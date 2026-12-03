@@ -177,7 +177,7 @@ Wagtail's [](form_builder) app provides the page classes `AbstractForm` and `Abs
 from wagtail.contrib.forms.models import AbstractForm
 
 class FormPage(AbstractForm):
-    # ...
+    ...
 ```
 
 use
@@ -186,7 +186,7 @@ use
 from wagtail.contrib.forms.models import FormMixin
 
 class FormPage(FormMixin, BasePage):
-    # ...
+    ...
 ```
 
 and instead of
@@ -194,8 +194,8 @@ and instead of
 ```python
 from wagtail.contrib.forms.models import AbstractEmailForm
 
-class FormPage(AbstractEmailForm)
-    # ...
+class FormPage(AbstractEmailForm):
+    ...
 ```
 
 use
@@ -203,8 +203,8 @@ use
 ```python
 from wagtail.contrib.forms.models import EmailFormMixin, FormMixin
 
-class FormPage(EmailFormMixin, FormMixin, BasePage)
-    # ...
+class FormPage(EmailFormMixin, FormMixin, BasePage):
+    ...
 ```
 
 Likewise, the [`wagtail.contrib.routable_page`](routable_page_mixin) app provides a `RoutablePage` class which inherits from the default `Page` model and is unavailable when using a custom base page model; however, `RoutablePageMixin` can still be used.
