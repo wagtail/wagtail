@@ -15,6 +15,22 @@ from wagtail.test.utils import Page, WagtailTestUtils
 from wagtail.test.utils.template_tests import AdminTemplateTestUtils
 
 
+class TestLocalesMenuItem(WagtailTestUtils, TestCase):
+    def login_with_permission(self, codename):
+        user = self.create_user("user", permissions=["access_admin", codename])
+        self.client.force_login(user)
+
+    def test_shown_with_locale_permission(self):
+        self.login_with_permission("change_locale")
+        response = self.client.get(reverse("wagtailadmin_home"))
+        self.assertContains(response, reverse("wagtaillocales:index"))
+
+    def test_not_shown_with_site_permission(self):
+        self.login_with_permission("change_site")
+        response = self.client.get(reverse("wagtailadmin_home"))
+        self.assertNotContains(response, reverse("wagtaillocales:index"))
+
+
 class TestLocaleIndexView(AdminTemplateTestUtils, WagtailTestUtils, TestCase):
     @classmethod
     def setUpTestData(cls):
