@@ -257,3 +257,12 @@ class TestCreateAction(WagtailTestUtils, TestCase):
             CreateAction(instance, user=user, publish=True).execute()
         self.assertIsNone(instance.pk)
         self.assertEqual(Revision.objects.count(), 0)
+
+    def test_publish_denied_for_instance_raises_error(self):
+        instance = FullFeaturedSnippet(text="[DENY publish] New")
+        with self.assertRaisesMessage(
+            CreatePermissionError,
+            "You do not have permission to publish this full-featured snippet.",
+        ):
+            CreateAction(instance, user=self.user, publish=True).execute()
+        self.assertIsNone(instance.pk)
