@@ -1,6 +1,7 @@
 import json
 from datetime import date, datetime, timedelta
 from io import BytesIO, StringIO
+from unittest import mock
 
 from django.contrib.auth.models import Permission
 from django.core import management
@@ -20,7 +21,11 @@ from wagtail.contrib.search_promotions.models import (
 from wagtail.contrib.search_promotions.templatetags.wagtailsearchpromotions_tags import (
     get_search_promotions,
 )
+from wagtail.contrib.search_promotions.wagtail_hooks import SearchPicksMenuItem
+from wagtail.coreutils import get_dummy_request
 from wagtail.log_actions import registry as log_registry
+from wagtail.permission_policies import ModelPermissionPolicy
+from wagtail.permissions import policy_registry
 from wagtail.test.utils import WagtailTestUtils
 from wagtail.test.utils.template_tests import AdminTemplateTestUtils
 
@@ -475,6 +480,25 @@ class TestSearchPromotionsIndexView(AdminTemplateTestUtils, WagtailTestUtils, Te
         add_url = reverse("wagtailsearchpromotions:add")
         # Should not render add link
         self.assertIsNone(soup.select_one(f'a[href="{add_url}"]'))
+
+
+class DenyAllPermissionPolicy(ModelPermissionPolicy):
+    def user_has_any_permission(self, user, actions):
+        return False
+
+
+class TestSearchPicksMenuItem(WagtailTestUtils, TestCase):
+    def test_uses_permission_policy(self):
+        request = get_dummy_request()
+        request.user = self.create_superuser("admin")
+        menu_item = SearchPicksMenuItem("Promoted search results", "/")
+        self.assertTrue(menu_item.is_shown(request))
+
+        with mock.patch.dict(
+            policy_registry.values_by_class,
+            {SearchPromotion: DenyAllPermissionPolicy(SearchPromotion)},
+        ):
+            self.assertFalse(menu_item.is_shown(request))
 
 
 class TestSearchPromotionsAddView(AdminTemplateTestUtils, WagtailTestUtils, TestCase):
