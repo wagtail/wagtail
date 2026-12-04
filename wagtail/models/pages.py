@@ -2528,6 +2528,10 @@ class PagePermissionTester:
         if not recursive:
             return self.can_edit()
         else:
+            if not self.user.is_active:
+                return False
+            if self.user.is_superuser:
+                return True
             pages = self.page.get_descendants(inclusive=True).prefetch_workflow_states()
             return all(p.permissions_for_user(self.user).can_edit() for p in pages)
 
