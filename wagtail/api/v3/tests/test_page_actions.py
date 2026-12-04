@@ -976,6 +976,33 @@ class TestV3PageCreateAlias(TestV3PageActionsBase):
             ],
         )
 
+    def test_create_alias_as_editor_without_descendant_edit_permission(self):
+        editor = self.login_with_permissions(
+            Page.PERMISSION_CODENAMES.ADD, Page.PERMISSION_CODENAMES.PUBLISH
+        )
+        superuser = self.create_superuser(username="superuser", password="password")
+
+        page_to_alias = self.add_simple_page(
+            self.home_page, title="Src", slug="src", live=False, owner=editor
+        )
+        self.add_simple_page(
+            page_to_alias, title="Child", slug="child", live=False, owner=superuser
+        )
+        destination = self.add_simple_page(
+            self.home_page, title="Destination", slug="destination", owner=editor
+        )
+        response = self.post(
+            page_to_alias, {"destination_id": destination.pk, "recursive": True}
+        )
+        self.assert_problem_response(response, status_code=403)
+        self.assertFalse(Page.objects.filter(alias_of=page_to_alias).exists())
+        response = self.post(
+            page_to_alias, {"destination_id": destination.pk, "recursive": False}
+        )
+        self.assertEqual(response.status_code, 201)
+        new_page = Page.objects.get(pk=response.json()["id"])
+        self.assertEqual(new_page.get_children().count(), 0)
+
 
 @override_settings(WAGTAIL_I18N_ENABLED=True)
 class TestV3PageCopyForTranslation(TestV3PageActionsBase):
