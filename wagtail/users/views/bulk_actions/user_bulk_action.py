@@ -14,7 +14,7 @@ class UserBulkAction(PermissionCheckedMixin, BulkAction):
     any_permission_required = ["add", "change", "delete"]
 
     def get_all_objects_in_listing_query(self, parent_id):
-        listing_objects = self.model.objects.all().values_list("pk", flat=True)
+        listing_objects = super().get_all_objects_in_listing_query(parent_id)
 
         if q := self.request.GET.get("q"):
             if class_is_indexed(self.model):

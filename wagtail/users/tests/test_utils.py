@@ -1,8 +1,13 @@
 from typing import Any
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
+from wagtail.models import APIToken
+from wagtail.permission_policies import ModelPermissionPolicy
+from wagtail.permissions import policy_registry
+from wagtail.test.testapp.wagtail_hooks import RestrictedInstancePermissionPolicy
 from wagtail.test.utils import WagtailTestUtils
 from wagtail.users.utils import (
     get_gravatar_url,
@@ -18,34 +23,28 @@ class TestUserCanManageToken(TestCase):
 
     def test_self_service_with_model_perm(self):
         user = WagtailTestUtils.create_user("ed", permissions=["add_apitoken"])
-        self.assertTrue(user_can_manage_token(user, user, "wagtailcore.add_apitoken"))
+        self.assertTrue(user_can_manage_token(user, user, "add"))
 
     def test_self_service_without_model_perm_denied(self):
         user = WagtailTestUtils.create_user("ed")
-        self.assertFalse(user_can_manage_token(user, user, "wagtailcore.add_apitoken"))
+        self.assertFalse(user_can_manage_token(user, user, "add"))
 
     def test_cross_user_requires_change_user_perm(self):
         owner = WagtailTestUtils.create_user("owner")
         manager = WagtailTestUtils.create_user(
             "mgr", permissions=["add_apitoken", self.change_user_codename]
         )
-        self.assertTrue(
-            user_can_manage_token(manager, owner, "wagtailcore.add_apitoken")
-        )
+        self.assertTrue(user_can_manage_token(manager, owner, "add"))
         no_cross = WagtailTestUtils.create_user("plain", permissions=["add_apitoken"])
-        self.assertFalse(
-            user_can_manage_token(no_cross, owner, "wagtailcore.add_apitoken")
-        )
+        self.assertFalse(user_can_manage_token(no_cross, owner, "add"))
 
     def test_superuser_tokens_only_manageable_by_superusers(self):
         root = WagtailTestUtils.create_superuser("root")
         manager = WagtailTestUtils.create_user(
             "mgr", permissions=["add_apitoken", self.change_user_codename]
         )
-        self.assertFalse(
-            user_can_manage_token(manager, root, "wagtailcore.add_apitoken")
-        )
-        self.assertTrue(user_can_manage_token(root, root, "wagtailcore.add_apitoken"))
+        self.assertFalse(user_can_manage_token(manager, root, "add"))
+        self.assertTrue(user_can_manage_token(root, root, "add"))
 
     def test_manageable_owners_queryset(self):
         plain = WagtailTestUtils.create_user("plain", permissions=["add_apitoken"])
@@ -62,6 +61,54 @@ class TestUserCanManageToken(TestCase):
         self.assertNotIn(root, owners)
         # Superusers see everyone.
         self.assertIn(root, get_manageable_token_owners(root))
+
+    def test_policy_denies_change_on_owner(self):
+        manager = WagtailTestUtils.create_user(
+            "mgr", permissions=["add_apitoken", self.change_user_codename]
+        )
+        allowed = WagtailTestUtils.create_user("allowed")
+        denied = WagtailTestUtils.create_user("denied", first_name="[DENY change]")
+
+        with mock.patch.dict(
+            policy_registry.values_by_class, {User: UserPermissionPolicy(User)}
+        ):
+            self.assertTrue(user_can_manage_token(manager, allowed, "add"))
+            self.assertFalse(user_can_manage_token(manager, denied, "add"))
+            owners = get_manageable_token_owners(manager)
+            self.assertIn(manager, owners)
+            self.assertIn(allowed, owners)
+            self.assertNotIn(denied, owners)
+
+    def test_policy_cannot_hide_self(self):
+        manager = WagtailTestUtils.create_user(
+            "mgr",
+            first_name="[DENY change]",
+            permissions=["add_apitoken", self.change_user_codename],
+        )
+
+        with mock.patch.dict(
+            policy_registry.values_by_class, {User: UserPermissionPolicy(User)}
+        ):
+            self.assertTrue(user_can_manage_token(manager, manager, "add"))
+            self.assertIn(manager, get_manageable_token_owners(manager))
+
+    def test_token_policy_gates_self_service(self):
+        user = WagtailTestUtils.create_user("ed", permissions=["add_apitoken"])
+
+        with mock.patch.dict(
+            policy_registry.values_by_class,
+            {APIToken: DenyAllPermissionPolicy(APIToken)},
+        ):
+            self.assertFalse(user_can_manage_token(user, user, "add"))
+
+
+class DenyAllPermissionPolicy(ModelPermissionPolicy):
+    def user_has_permission(self, user, action):
+        return False
+
+
+class UserPermissionPolicy(RestrictedInstancePermissionPolicy):
+    field_name = "first_name"
 
 
 class TestGravatar(TestCase):

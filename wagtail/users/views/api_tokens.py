@@ -130,9 +130,7 @@ class CreateView(generic.CreateView):
 
     def form_valid(self, form):
         owner = form.cleaned_data["user"]
-        if not user_can_manage_token(
-            self.request.user, owner, "wagtailcore.add_apitoken"
-        ):
+        if not user_can_manage_token(self.request.user, owner, "add"):
             raise PermissionDenied
         self.object, plaintext = APIToken.create_token(
             user=owner, name=form.cleaned_data["name"]
@@ -205,9 +203,7 @@ class RevokeView(TokenManagementQuerysetMixin, generic.DeleteView):
 
     def post(self, request, *args, **kwargs):
         self.object = self.get_object()
-        if not user_can_manage_token(
-            request.user, self.object.user, "wagtailcore.delete_apitoken"
-        ):
+        if not user_can_manage_token(request.user, self.object.user, "delete"):
             raise PermissionDenied
         self.object.revoke()
         log(self.object, "wagtail.apitoken.revoke", user=request.user)

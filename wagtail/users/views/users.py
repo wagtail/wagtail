@@ -217,7 +217,7 @@ class IndexView(generic.IndexView):
         return list_buttons
 
     def get_base_queryset(self):
-        users = User._default_manager.all()
+        users = super().get_base_queryset()
 
         if "wagtail_userprofile" in self.model_fields:
             users = users.select_related("wagtail_userprofile")
