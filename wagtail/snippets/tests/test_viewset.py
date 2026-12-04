@@ -1978,6 +1978,15 @@ class TestCustomPermissionPolicy(BaseSnippetViewSetTests):
         self.assertIsNone(self.object.live_revision)
         self.assertEqual(self.object.latest_revision.content["text"], "Updated")
 
+    def test_lock_view_denied_for_instance(self):
+        self.model.objects.filter(pk=self.object.pk).update(
+            text="[DENY lock] Hello World"
+        )
+        response = self.client.post(self.get_url("lock", args=(quote(self.object.pk),)))
+        self.assertRedirects(response, reverse("wagtailadmin_home"))
+        self.object.refresh_from_db()
+        self.assertFalse(self.object.locked)
+
     def test_bulk_action_select_all(self):
         hidden = self.model.objects.create(text="[HIDDEN] Hello World")
         readonly = self.model.objects.create(text="[READONLY] Hello World")
