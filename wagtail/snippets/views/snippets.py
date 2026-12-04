@@ -434,15 +434,15 @@ class LockView(PermissionCheckedMixin, lock.LockView):
     permission_required = "lock"
 
     def user_has_permission_for_instance(self, permission, instance):
-        if self.request.user.is_superuser:
-            return True
-
         if permission == self.permission_required and isinstance(
             instance, WorkflowMixin
         ):
             current_workflow_task = instance.current_workflow_task
             if current_workflow_task:
-                return current_workflow_task.user_can_lock(instance, self.request.user)
+                return (
+                    self.request.user.is_superuser
+                    or current_workflow_task.user_can_lock(instance, self.request.user)
+                )
 
         return super().user_has_permission_for_instance(permission, instance)
 
