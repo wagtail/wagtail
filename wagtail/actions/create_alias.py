@@ -90,7 +90,9 @@ class CreatePageAliasAction(BaseAction):
         if (
             self.user
             and not skip_permission_checks
-            and not self.page.permissions_for_user(self.user).can_copy_to(parent)
+            and not self.page.permissions_for_user(self.user).can_copy_to(
+                parent, recursive=self.recursive
+            )
         ):
             raise CreatePageAliasPermissionError(
                 "You do not have permission to create an alias of this page."
