@@ -1978,6 +1978,41 @@ class TestCustomPermissionPolicy(BaseSnippetViewSetTests):
         self.assertIsNone(self.object.live_revision)
         self.assertEqual(self.object.latest_revision.content["text"], "Updated")
 
+    def test_bulk_action_select_all(self):
+        hidden = self.model.objects.create(text="[HIDDEN] Hello World")
+        readonly = self.model.objects.create(text="[READONLY] Hello World")
+        self.model.objects.create(text="[RESTRICTED] Hello World")
+        url = (
+            reverse(
+                "wagtail_bulk_action",
+                args=(
+                    self.model._meta.app_label,
+                    self.model._meta.model_name,
+                    "delete",
+                ),
+            )
+            + "?id=all"
+        )
+
+        response = self.client.get(url)
+        self.assertEqual(
+            [item["item"] for item in response.context["items"]], [self.object]
+        )
+        self.assertEqual(response.context["items_with_no_access"], [readonly])
+
+        # Test default behavior when get_queryset is not overridden
+        with mock.patch.object(
+            self.model.snippet_viewset,
+            "get_queryset",
+            return_value=None,
+        ):
+            response = self.client.get(url)
+        self.assertEqual(
+            [item["item"] for item in response.context["items"]],
+            [self.object, hidden],
+        )
+        self.assertEqual(response.context["items_with_no_access"], [readonly])
+
     def test_get_editable_models(self):
         self.assertIn(self.model, get_editable_models(self.user))
         self.user.first_name = "[FORBIDDEN]"
