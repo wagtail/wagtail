@@ -1031,6 +1031,7 @@
 * Jeonghun Mun
 * Dan Tompkins
 * Samuel Rojas
+* Akshita Katiyar
 
 ## Translators
 
