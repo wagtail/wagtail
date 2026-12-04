@@ -30,11 +30,9 @@ class SubmitTranslationView(SingleObjectMixin, TemplateView):
     def get_form(self):
         if self.request.method == "POST":
             return SubmitTranslationForm(
-                self.object, self.request.POST, user=getattr(self.request, "user", None)
+                self.object, self.request.POST, user=self.request.user
             )
-        return SubmitTranslationForm(
-            self.object, user=getattr(self.request, "user", None)
-        )
+        return SubmitTranslationForm(self.object, user=self.request.user)
 
     def get_success_url(self, translated_object=None):
         raise NotImplementedError

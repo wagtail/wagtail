@@ -5,7 +5,7 @@ from django.contrib.auth import get_permission_codename
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.http import Http404
-from django.test import RequestFactory, override_settings
+from django.test import override_settings
 from django.urls import reverse
 from django.utils.translation import gettext_lazy
 
@@ -45,7 +45,6 @@ class TestSubmitTranslationView(WagtailTestUtils, TestCase):
         self.fr_locale = Locale.objects.create(language_code="fr")
         self.de_locale = Locale.objects.create(language_code="de")
         self.en_homepage = Page.objects.get(depth=2)
-        self.factory = RequestFactory()
 
     def test_template_name(self):
         self.assertEqual(
@@ -62,26 +61,21 @@ class TestSubmitTranslationView(WagtailTestUtils, TestCase):
         view.object = self.en_homepage
         self.assertEqual(view.get_subtitle(), str(self.en_homepage))
 
-    def test_get_form(self):
-        view = SubmitTranslationView()
-        view.request = self.factory.get("/path/does/not/matter/")
-        view.object = self.en_homepage
-        form = view.get_form()
-        self.assertIsInstance(form, SubmitTranslationForm)
+    def test_form_in_context_data(self):
+        self.login()
+        url = reverse(
+            "simple_translation:submit_page_translation", args=(self.en_homepage.id,)
+        )
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("form", response.context)
+        self.assertIsInstance(response.context["form"], SubmitTranslationForm)
 
     def test_get_success_url(self):
         with self.assertRaises(NotImplementedError):
             view = SubmitTranslationView()
             view.object = self.en_homepage
             view.get_success_url()
-
-    def test_get_context_data(self, **kwargs):
-        view = SubmitTranslationView()
-        view.request = self.factory.get("/path/does/not/matter/")
-        view.object = self.en_homepage
-        context = view.get_context_data()
-        self.assertIn("form", context.keys())
-        self.assertIsInstance(context["form"], SubmitTranslationForm)
 
     def test_dispatch_as_anon(self):
         url = reverse(
