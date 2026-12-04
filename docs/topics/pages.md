@@ -76,9 +76,21 @@ class BlogPageRelatedLink(Orderable):
     ]
 ```
 
-```{note}
-Ensure that none of your field names are the same as your class names. This will cause errors due to the way Django handles relations ([read more](https://github.com/wagtail/wagtail/issues/503)). In our examples we have avoided this by appending "Page" to each model name.
+````{note}
+Ensure that none of your field names across `Page` subclasses are the same as any `Page` subclass name. Because Wagtail uses Django multi-table inheritance, creating a subclass such as `Audience(Page)` causes Django to add a reverse lowercase accessor (`audience`) on the base `Page` model so a `Page` instance can access the subclass record (`page.audience`). That accessor is inherited by all `Page` subclasses and will clash with any field named `audience` on any `Page` model (`models.E006` — [read more](https://github.com/wagtail/wagtail/issues/503)).
+
+In our examples we avoid this by appending `Page` to each model name (for example, `AudiencePage`). Alternatively, you can customize the reverse accessor name by defining an explicit `page_ptr` `OneToOneField` with `parent_link=True` and a custom `related_name` (see Django's [multi-table inheritance documentation](https://docs.djangoproject.com/en/stable/topics/db/models/#multi-table-inheritance)):
+
+```python
+class Audience(Page):
+    page_ptr = models.OneToOneField(
+        Page,
+        on_delete=models.CASCADE,
+        parent_link=True,
+        related_name="audience_page",
+    )
 ```
+````
 
 ## Writing page models
 
