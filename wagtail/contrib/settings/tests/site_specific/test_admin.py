@@ -1,3 +1,5 @@
+from unittest import mock
+
 from django.contrib.auth.models import Group, Permission
 from django.http import HttpRequest, HttpResponse
 from django.test import TestCase, override_settings
@@ -9,10 +11,13 @@ from wagtail.admin.panels import FieldPanel, ObjectList, TabbedInterface
 from wagtail.contrib.settings.registry import SettingMenuItem
 from wagtail.contrib.settings.views import get_setting_edit_handler
 from wagtail.models import GroupSitePermission, Site
+from wagtail.permission_policies.sites import SitePermissionPolicy
+from wagtail.permissions import policy_registry
 from wagtail.test.testapp.models import (
     FileSiteSetting,
     IconSiteSetting,
     PanelSiteSettings,
+    PreviewableSiteSetting,
     TabbedSiteSettings,
     TestPermissionedSiteSetting,
     TestSiteSetting,
@@ -929,3 +934,71 @@ class TestPermissionConfiguration(WagtailTestUtils, TestCase):
                 permission=self.permission,
             ).exists()
         )
+
+
+class TitleRestrictedSitePermissionPolicy(SitePermissionPolicy):
+    def user_has_any_permission_for_instance(self, user, actions, instance):
+        if "[RESTRICTED]" in instance.title:
+            return False
+        return super().user_has_any_permission_for_instance(user, actions, instance)
+
+
+class TestSiteSettingInstancePermissions(SiteSettingTestMixin, BaseTestSiteSettingView):
+    def setUp(self):
+        self.login()
+        self.other_site = Site.objects.create(
+            hostname="example.com", root_page=Page.objects.get(pk=2)
+        )
+        patcher = mock.patch.dict(
+            policy_registry.values_by_class,
+            {TestSiteSetting: TitleRestrictedSitePermissionPolicy(TestSiteSetting)},
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_edit_checks_the_setting(self):
+        TestSiteSetting.objects.create(
+            site=self.default_site, title="[RESTRICTED]", email="a@example.com"
+        )
+
+        response = self.get(site_pk=self.default_site.pk)
+        self.assertRedirects(response, reverse("wagtailadmin_home"))
+
+        response = self.get(site_pk=self.other_site.pk)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(TestSiteSetting.objects.filter(site=self.other_site).exists())
+
+    def test_redirect_skips_site_with_restricted_setting(self):
+        TestSiteSetting.objects.create(
+            site=self.default_site, title="[RESTRICTED]", email="a@example.com"
+        )
+        url = reverse("wagtailsettings:edit", args=("tests", "testsitesetting"))
+
+        response = self.client.get(url)
+
+        self.assertRedirects(response, f"{url}{self.other_site.pk}/")
+
+
+class TestSiteSettingNotCreatedWithoutPermission(
+    SiteSettingTestMixin, BaseTestSiteSettingView
+):
+    def setUp(self):
+        self.login_only_admin()
+
+    def test_edit(self):
+        response = self.get()
+
+        self.assertRedirects(response, reverse("wagtailadmin_home"))
+        self.assertFalse(TestSiteSetting.objects.exists())
+
+    def test_preview(self):
+        response = self.client.post(
+            reverse(
+                "wagtailsettings:preview_on_edit",
+                args=("tests", "previewablesitesetting", self.default_site.pk),
+            ),
+            {"text": "Preview"},
+        )
+
+        self.assertRedirects(response, reverse("wagtailadmin_home"))
+        self.assertFalse(PreviewableSiteSetting.objects.exists())
