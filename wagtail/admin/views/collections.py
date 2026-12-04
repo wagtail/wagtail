@@ -8,6 +8,7 @@ from wagtail.admin.forms.collections import CollectionForm
 from wagtail.admin.ui.tables import TitleColumn
 from wagtail.admin.views.generic import CreateView, DeleteView, EditView, IndexView
 from wagtail.models import Collection
+from wagtail.permission_policies.collections import CollectionPermissionLookupMixin
 
 
 class Index(IndexView):
@@ -82,6 +83,8 @@ class Edit(EditView):
         If so, this user is not allowed do move the collection to a new part of the tree
         """
         if user.is_active and user.is_superuser:
+            return True
+        elif not isinstance(self.permission_policy, CollectionPermissionLookupMixin):
             return True
         else:
             permissions = (
