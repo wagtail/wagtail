@@ -78,6 +78,8 @@ class BlogPageRelatedLink(Orderable):
 
 ```{note}
 Ensure that none of your field names are the same as your class names. This will cause errors due to the way Django handles relations ([read more](https://github.com/wagtail/wagtail/issues/503)). In our examples we have avoided this by appending "Page" to each model name.
+
+Avoid naming any custom page model `Page`. Because Wagtail uses Django's [multi-table inheritance](inv:django#meta-and-multi-table-inheritance), Django auto-generates an unqualified `page_ptr` `OneToOneField` pointing to `wagtail.models.Page`. Inheriting from a second concrete model also named `Page` causes `page_ptr` collisions and migration errors. Instead, give shared base page models a distinct name (such as `BasePage`, with `abstract = True` in `class Meta` if it should not have its own database table), or define an explicit [`parent_link=True` field](https://docs.djangoproject.com/en/stable/topics/db/models/#specifying-the-parent-link-field) on the model.
 ```
 
 ## Writing page models
