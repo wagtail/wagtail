@@ -1,4 +1,4 @@
-# git-blame ignored revisions
+
 # To configure, run
 #   git config blame.ignoreRevsFile .git-blame-ignore-revs
 # Requires Git > 2.23
