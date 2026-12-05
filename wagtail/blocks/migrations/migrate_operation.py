@@ -61,11 +61,10 @@ class MigrateStreamData(RunPython):
         self.revisions_from = revisions_from
         self.chunk_size = chunk_size
 
-        # TODO add reverse code when needed, will probably need another input (reversible?)
         # super class kwargs - atomic,elidable,hints
         super().__init__(
             code=self.migrate_stream_data_forward,
-            reverse_code=lambda *args: None,
+            reverse_code=None,
             **kwargs,
         )
 
