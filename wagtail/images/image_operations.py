@@ -151,6 +151,10 @@ class FillOperation(TransformOperation):
         self.width = int(width_str)
         self.height = int(height_str)
 
+        # A zero dimension would cause a ZeroDivisionError in run()
+        if self.width < 1 or self.height < 1:
+            raise ValueError("Image width and height must both be 1 or greater")
+
         # Crop closeness
         self.crop_closeness = 0
 

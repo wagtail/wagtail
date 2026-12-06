@@ -187,6 +187,8 @@ class TestFillOperation(ImageTransformOperationTestCase):
         "fill-800",
         "fill-abc",
         "fill-800xabc",
+        "fill-0x600",
+        "fill-800x0",
         "fill-800x600-",
         "fill-800x600x10",
         "fill-800x600-d100",
