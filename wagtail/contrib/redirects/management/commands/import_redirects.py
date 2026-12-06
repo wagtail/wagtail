@@ -1,3 +1,4 @@
+import argparse
 import os
 
 from django.core.management.base import BaseCommand
@@ -28,8 +29,11 @@ class Command(BaseCommand):
         )
         parser.add_argument(
             "--permanent",
-            help="Save redirects as permanent redirects",
-            type=bool,
+            help=(
+                "Save redirects as permanent redirects (use --no-permanent for "
+                "temporary redirects)"
+            ),
+            action=argparse.BooleanOptionalAction,
             default=True,
         )
         parser.add_argument(
