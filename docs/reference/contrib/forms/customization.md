@@ -210,16 +210,17 @@ from django.conf import settings
 from django.db import models
 from django.shortcuts import render
 from modelcluster.fields import ParentalKey
-from wagtail.admin.panels import (
-    FieldPanel, FieldRowPanel,
-    InlinePanel, MultiFieldPanel
-)
+from wagtail.admin.panels import FieldPanel, FieldRowPanel, InlinePanel, MultiFieldPanel
 from wagtail.fields import RichTextField
-from wagtail.contrib.forms.models import AbstractEmailForm, AbstractFormField, AbstractFormSubmission
+from wagtail.contrib.forms.models import (
+    AbstractEmailForm,
+    AbstractFormField,
+    AbstractFormSubmission,
+)
 
 
 class FormField(AbstractFormField):
-    page = ParentalKey('FormPage', on_delete=models.CASCADE, related_name='form_fields')
+    page = ParentalKey("FormPage", on_delete=models.CASCADE, related_name="form_fields")
 
 
 class FormPage(AbstractEmailForm):
@@ -227,25 +228,26 @@ class FormPage(AbstractEmailForm):
     thank_you_text = RichTextField(blank=True)
 
     content_panels = AbstractEmailForm.content_panels + [
-        FieldPanel('intro'),
-        InlinePanel('form_fields'),
-        FieldPanel('thank_you_text'),
-        MultiFieldPanel([
-            FieldRowPanel([
-                FieldPanel('from_address', classname="col6"),
-                FieldPanel('to_address', classname="col6"),
-            ]),
-            FieldPanel('subject'),
-        ], "Email"),
+        FieldPanel("intro"),
+        InlinePanel("form_fields"),
+        FieldPanel("thank_you_text"),
+        MultiFieldPanel(
+            [
+                FieldRowPanel(
+                    [
+                        FieldPanel("from_address", classname="col6"),
+                        FieldPanel("to_address", classname="col6"),
+                    ]
+                ),
+                FieldPanel("subject"),
+            ],
+            "Email",
+        ),
     ]
 
     def serve(self, request, *args, **kwargs):
-        if self.get_submissions().filter(user__pk=request.user.pk).exists()
-            return render(
-                request,
-                self.template,
-                self.get_context(request)
-            )
+        if self.get_submissions().filter(user__pk=request.user.pk).exists():
+            return render(request, self.template, self.get_context(request))
 
         return super().serve(request, *args, **kwargs)
 
@@ -254,8 +256,7 @@ class FormPage(AbstractEmailForm):
 
     def process_form_submission(self, form):
         return self.get_submission_class().objects.create(
-            form_data=form.cleaned_data,
-            page=self, user=form.user
+            form_data=form.cleaned_data, page=self, user=form.user
         )
 
 
@@ -263,7 +264,7 @@ class CustomFormSubmission(AbstractFormSubmission):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
 
     class Meta:
-        unique_together = ('page', 'user')
+        unique_together = ("page", "user")
 ```
 
 Your template should look like this:

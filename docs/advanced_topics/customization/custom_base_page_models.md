@@ -194,7 +194,7 @@ and instead of
 ```python
 from wagtail.contrib.forms.models import AbstractEmailForm
 
-class FormPage(AbstractEmailForm)
+class FormPage(AbstractEmailForm):
     # ...
 ```
 
@@ -203,7 +203,7 @@ use
 ```python
 from wagtail.contrib.forms.models import EmailFormMixin, FormMixin
 
-class FormPage(EmailFormMixin, FormMixin, BasePage)
+class FormPage(EmailFormMixin, FormMixin, BasePage):
     # ...
 ```
 

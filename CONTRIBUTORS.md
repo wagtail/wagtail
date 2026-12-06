@@ -1008,6 +1008,7 @@
 * Keerthi Kumar
 * Damien Meur
 * Ayush Kumar
+* Nirav S
 * Vignesh Komma
 * Jakub Mastalerz
 * xutao
@@ -1028,6 +1029,9 @@
 * Benedict Jackson
 * Émile Nadeau
 * Jeonghun Mun
+* Dan Tompkins
+* Samuel Rojas
+* Akshita Katiyar
 
 ## Translators
 
