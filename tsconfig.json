@@ -8,7 +8,7 @@
     "jsx": "react",
     "lib": ["ES2023", "ES2023.Intl", "DOM", "DOM.iterable"],
     "moduleResolution": "node",
-    "noImplicitAny": false, // TODO: Enable once all existing code is typed
+    "noImplicitAny": true, // TODO: Enable once all existing code is typed
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "resolveJsonModule": true,

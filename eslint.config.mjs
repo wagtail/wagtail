@@ -91,7 +91,7 @@ export default defineConfig(
       'jsx-a11y/no-noninteractive-element-interactions': 'off',
       'react-hooks/exhaustive-deps': 'off',
       'react-hooks/refs': 'off',
-      'react-hooks/rules-of-hooks': 'off',
+      'react-hooks/rules-of-hooks': 'warn',
       'react-hooks/set-state-in-effect': 'off',
       'react/button-has-type': 'off',
       'react/destructuring-assignment': 'off',

@@ -43,6 +43,9 @@ def was_modified_since(header=None, mtime=0):
         if header_date is None:
             raise ValueError
         header_mtime = mktime_tz(header_date)
+        # HTTP dates have whole-second precision, so discard any fractional
+        # seconds from the file's modification time before comparing.
+        mtime = int(mtime)
         if mtime > header_mtime:
             raise ValueError
     except (ValueError, OverflowError):
