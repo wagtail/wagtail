@@ -298,7 +298,9 @@ class TestSubmitPageTranslationView(WagtailTestUtils, TestCase):
         editors = Group.objects.get(name="Editors")
         editors.permissions.add(self.perm_submit_translation)
         # Remove "edit" permission from the editors group so that they only have "add" permission
-        editors.page_permissions.filter(permission__codename="change_page").delete()
+        editors.page_permissions.filter(
+            permission__codename=get_permission_codename("change", Page._meta)
+        ).delete()
         user.groups.add(editors)
 
         # assign ownership of blog index to the editor user
