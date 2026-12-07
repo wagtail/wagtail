@@ -8,6 +8,7 @@ Release notes
    release_process
    8.1.1
    8.1
+   8.0.2
    8.0.1
    8.0
    7.4.5
