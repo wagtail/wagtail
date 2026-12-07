@@ -6,6 +6,7 @@ Release notes
 
    upgrading
    release_process
+   8.0.2
    8.0.1
    8.0
    7.4.5
