@@ -8,7 +8,8 @@ from django.apps import apps
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import CharField, Prefetch, Q
 from django.db.models.expressions import Exists, OuterRef
-from django.db.models.functions import Cast, Length, Substr
+from django.db.models.functions import Cast, Left, Length, Substr
+from django.db.models.lookups import In
 from django.db.models.query import ModelIterable
 from treebeard.mp_tree import MP_NodeQuerySet
 
@@ -398,9 +399,32 @@ class PageQuerySet(SearchableQuerySetMixin, SpecificQuerySetMixin, TreeQuerySet)
     def private_q(self):
         from wagtail.models import PageViewRestriction
 
+        # A page is private if its path starts with the path of a restricted
+        # page. Treebeard paths encode depth (each level adds `steplen`
+        # characters), so that is the same as the first len(restricted path)
+        # characters matching, and no separate depth check is needed. Grouping
+        # the paths by length gives one `LEFT(path, n) IN (...)` condition per
+        # depth rather than one condition per restriction, which gets slow to
+        # build and to evaluate on sites with many restrictions.
+        steplen = self.model.steplen
+        restricted_paths = set()
+        paths_by_length = defaultdict(list)
+        for path in sorted(
+            set(PageViewRestriction.objects.values_list("page__path", flat=True))
+        ):
+            # Skip restrictions inside an already restricted section; sorting
+            # puts each path after any of its ancestors.
+            if any(
+                path[:length] in restricted_paths
+                for length in range(steplen, len(path), steplen)
+            ):
+                continue
+            restricted_paths.add(path)
+            paths_by_length[len(path)].append(path)
+
         q = Q()
-        for restriction in PageViewRestriction.objects.select_related("page").all():
-            q |= self.descendant_of_q(restriction.page, inclusive=True)
+        for length, paths in paths_by_length.items():
+            q |= Q(In(Left("path", length), paths))
 
         # do not match any page if no private section exists.
         return q if q else Q(pk__in=[])
