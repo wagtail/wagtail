@@ -1,3 +1,4 @@
+from django.contrib.auth import get_permission_codename
 from django.contrib.auth.models import Group, Permission
 from django.http import HttpRequest, HttpResponse
 from django.test import TestCase
@@ -824,7 +825,9 @@ class TestPageCopy(WagtailTestUtils, TestCase):
         self.user.is_superuser = False
         editors = Group.objects.get(name="Editors")
         # Remove "edit" permission from the editors group so that they only have "add" permission
-        editors.page_permissions.filter(permission__codename="change_page").delete()
+        editors.page_permissions.filter(
+            permission__codename=get_permission_codename("change", Page._meta)
+        ).delete()
 
         self.user.groups.add(editors)
         self.user.save()
