@@ -1019,7 +1019,6 @@
 * Longwei Wang
 * Cerebrovinny
 * Anass Bali
-* Muted Cybersecurity S.L.
 * Dexx-tech
 * Roee Sivan
 * Beth Parnell
@@ -1032,6 +1031,9 @@
 * Dan Tompkins
 * Samuel Rojas
 * Akshita Katiyar
+* Miguel Segovia Gil
+* Javier García Herrera (Muted Cybersecurity)
+* Al Baradi Joy
 
 ## Translators
 
