@@ -1662,12 +1662,12 @@ class BasePageWorkflowTests(AdminTemplateTestUtils, WagtailTestUtils, TestCase):
             workflow=self.workflow, task=self.task_2, sort_order=2
         )
 
-    def setup_object(self, slug="hello-world"):
+    def setup_object(self, alternate=False):
         # Create a page
         root_page = Page.objects.get(id=2)
         self.object = SimplePage(
-            title="Hello world!",
-            slug=slug,
+            title="Goodbye world!" if alternate else "Hello world!",
+            slug="goodbye-world" if alternate else "hello-world",
             content="hello",
             live=False,
             has_unpublished_changes=True,
@@ -1745,9 +1745,9 @@ class BaseSnippetWorkflowTests(BasePageWorkflowTests):
     def model_name(self):
         return self.model._meta.verbose_name
 
-    def setup_object(self):
+    def setup_object(self, alternate=False):
         self.object = self.model.objects.create(
-            text="Hello world!",
+            text="Goodbye world!" if alternate else "Hello world!",
             live=False,
             has_unpublished_changes=True,
         )
@@ -3294,10 +3294,10 @@ class TestApproveRejectPageWorkflow(BasePageWorkflowTests):
                 self.object.refresh_from_db()
                 self.assertFalse(self.object.live)
 
-    def test_approve_workflow_for_incorrect_page(self):
+    def test_approve_workflow_for_incorrect_object(self):
         original_object = self.object
 
-        self.setup_object(slug="hello-world-2")
+        self.setup_object(alternate=True)
 
         task_state = original_object.current_workflow_task_state
 
