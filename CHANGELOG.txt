@@ -90,6 +90,18 @@ Changelog
  * Maintenance: Use `MAILERS` on Django 6.1+ when sending emails to avoid deprecation warnings (Sage Abdullah)
 
 
+8.0.2 (07.12.2026)
+~~~~~~~~~~~~~~~~~~
+
+ * Security fix: Improper restriction handling on Page Workflows (Benedict Jackson, Maciej Baron, Jake Howard)
+ * Security fix: Stored XSS attack via TableBlock (Miguel Segovia Gil, Matt Westcott)
+ * Security fix: Improper information disclosure via recursive page copy (Javier García Herrera, Al Baradi Joy, Matt Westcott, Sage Abdullah)
+ * Security fix: Unauthorized parent copy on API v3 copy for translation action (Jun Wei, Matt Westcott)
+ * Security fix: Improper restriction handling on API v3 revert endpoint (Uttej Badwane, Prashant Giri, Sage Abdullah)
+ * Security fix: Improper restriction handling on API token history and usage views (kigma00, Sage Abdullah)
+ * Security fix: Improper restriction handling on reading draft snippets via API v3 (Immanuel Tikhonov, Andrew Gonzalez, Matt Westcott)
+
+
 8.0.1 (20.10.2026)
 ~~~~~~~~~~~~~~~~~~
 

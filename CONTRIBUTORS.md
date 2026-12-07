@@ -1034,6 +1034,12 @@
 * Miguel Segovia Gil
 * Javier García Herrera (Muted Cybersecurity)
 * Al Baradi Joy
+* Jun Wei
+* Uttej Badwane
+* Prashant Giri
+* kigma00
+* Immanuel Tikhonov
+* Andrew Gonzalez
 
 ## Translators
 
