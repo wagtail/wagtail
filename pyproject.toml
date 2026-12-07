@@ -89,6 +89,8 @@ testing = [
   "tblib>=3.0,<4.0",
   # Tests in this version rely on soupsieve <4 behaviour: https://github.com/wagtail/wagtail/pull/14809
   "soupsieve>=3.0,<4",
+  # Tests require Django <6.1: https://github.com/wagtail/wagtail/pull/14196
+  "Django>=5.2,<6.1",
 ]
 docs = [
   "pyenchant>=3.3.0,<4",
