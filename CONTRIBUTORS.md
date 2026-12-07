@@ -1018,13 +1018,15 @@
 * Longwei Wang
 * Cerebrovinny
 * Anass Bali
-* Muted Cybersecurity S.L.
 * Dexx-tech
 * Roee Sivan
 * Beth Parnell
 * Maarten Ureel
 * Benedict Jackson
 * Émile Nadeau
+* Miguel Segovia Gil
+* Javier García Herrera (Muted Cybersecurity)
+* Al Baradi Joy
 
 ## Translators
 
