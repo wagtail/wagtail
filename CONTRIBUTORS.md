@@ -990,6 +990,9 @@
 * Alberto Fernandez-de-Retana
 * Benedict Jackson
 * Émile Nadeau
+* Miguel Segovia Gil
+* Javier García Herrera (Muted Cybersecurity)
+* Al Baradi Joy
 
 ## Translators
 
