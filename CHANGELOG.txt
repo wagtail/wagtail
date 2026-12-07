@@ -80,9 +80,12 @@ Changelog
  * Maintenance: Format Python code in documentation using ruff (Thibaud Colas)
  * Maintenance: Use Ubuntu 26.04 ARM runner for GitHub Actions workflows (Storm Heg)
 
-7.4.5 (xx.xx.xxxx) - IN DEVELOPMENT
+7.4.5 (07.12.2026)
 ~~~~~~~~~~~~~~~~~~
 
+ * Security fix: Improper restriction handling on Page Workflows (Benedict Jackson, Maciej Baron, Jake Howard)
+ * Security fix: Stored XSS attack via TableBlock (Miguel Segovia Gil, Matt Westcott)
+ * Security fix: Improper information disclosure via recursive page copy (Javier García Herrera, Al Baradi Joy, Matt Westcott, Sage Abdullah)
  * Fix: Prevent `published` / `page_published` signals and alias updates when scheduling a revision for future publishing (Benedict Jackson, Émile Nadeau)
 
 7.4.4 (20.10.2026)
