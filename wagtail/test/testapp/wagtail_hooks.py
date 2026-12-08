@@ -25,6 +25,7 @@ from wagtail.admin.utils import set_query_params
 from wagtail.admin.views.account import BaseSettingsPanel
 from wagtail.admin.widgets import Button
 from wagtail.permission_policies import ModelPermissionPolicy
+from wagtail.permission_policies.pages import PagePermissionPolicy
 from wagtail.permissions import register_permission_policy
 from wagtail.snippets.bulk_actions.snippet_bulk_action import SnippetBulkAction
 from wagtail.snippets.models import register_snippet
@@ -314,6 +315,16 @@ class RestrictedInstancePermissionPolicy(ModelPermissionPolicy):
             [action] = actions
             instances = instances.exclude(**{lookup: f"[DENY {action}]"})
         return instances
+
+
+class RestrictedPagePermissionPolicy(PagePermissionPolicy):
+    def get_actions_for_instance(self, user, instance):
+        actions = super().get_actions_for_instance(user, instance)
+        if "[RESTRICTED]" in instance.title:
+            return set()
+        return {
+            action for action in actions if f"[DENY {action}]" not in instance.title
+        }
 
 
 class FullFeaturedPermissionPolicy(RestrictedInstancePermissionPolicy):

@@ -2393,15 +2393,7 @@ class PagePermissionTester:
         self.permission_policy = policy_registry.get(page)
         self.page = page
         self.page_is_root = page.depth == 1  # Equivalent to page.is_root()
-
-        if self.user.is_active and not self.user.is_superuser:
-            self.permissions = {
-                # Get the 'action' part of the permission codename, e.g.
-                # 'add' instead of 'add_page'
-                perm.permission.codename.rsplit("_", maxsplit=1)[0]
-                for perm in self.permission_policy.get_cached_permissions_for_user(user)
-                if self.page.path.startswith(perm.page.path)
-            }
+        self.permissions = self.permission_policy.get_actions_for_instance(user, page)
 
     def user_has_lock(self):
         return self.page.locked_by_id == self.user.pk

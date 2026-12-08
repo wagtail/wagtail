@@ -2,7 +2,7 @@ import swapper
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 
-from wagtail.models import GroupPagePermission
+from wagtail.models import PAGE_PERMISSION_TYPES, GroupPagePermission
 from wagtail.permission_policies.base import OwnershipPermissionPolicy
 
 
@@ -95,22 +95,36 @@ class PagePermissionPolicy(OwnershipPermissionPolicy):
     def user_has_permission_for_instance(self, user, action, instance):
         return self.user_has_any_permission_for_instance(user, {action}, instance)
 
+    def get_actions_for_instance(self, user, instance):
+        """
+        Return the set of actions (such as ``"add"`` or ``"publish"``) that the
+        given user holds on the given page, before any ownership or business
+        rules are applied. ``PagePermissionTester`` builds its checks on top of
+        this.
+        """
+        if not user.is_active or user.is_anonymous:
+            return set()
+        if user.is_superuser:
+            return {codename for codename, *_ in PAGE_PERMISSION_TYPES}
+        return {
+            # Get the 'action' part of the permission codename, e.g.
+            # 'add' instead of 'add_page'
+            perm.permission.codename.rsplit("_", maxsplit=1)[0]
+            for perm in self.get_cached_permissions_for_user(user)
+            if instance.path.startswith(perm.page.path)
+        }
+
     def user_has_any_permission_for_instance(self, user, actions, instance):
         base_permission = self._base_user_has_permission(user)
         if base_permission is not None:
             return base_permission
 
-        permissions = set()
-        for perm in self.get_cached_permissions_for_user(user):
-            if instance.pk == perm.page_id or instance.is_descendant_of(perm.page):
-                permissions.add(perm.permission.codename)
-                if (
-                    perm.permission.codename == self._get_permission_codename("add")
-                    and instance.owner_id == user.pk
-                ):
-                    permissions.add(self._get_permission_codename("change"))
+        permissions = self.get_actions_for_instance(user, instance)
+        # User with only "add" permission can still edit their own pages
+        if "add" in permissions and instance.owner_id == user.pk:
+            permissions = permissions | {"change"}
 
-        return bool(self._get_permission_codenames(actions) & permissions)
+        return bool(permissions & set(actions))
 
     @staticmethod
     def _deduplicate_roots(pages):

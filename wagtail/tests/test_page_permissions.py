@@ -1,4 +1,5 @@
 import json
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -7,6 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from wagtail.models import (
+    AbstractPage,
     GroupApprovalTask,
     GroupPagePermission,
     Locale,
@@ -14,6 +16,7 @@ from wagtail.models import (
     WorkflowTask,
 )
 from wagtail.permission_policies.pages import PagePermissionPolicy
+from wagtail.permissions import policy_registry
 from wagtail.test.testapp.models import (
     BusinessSubIndex,
     CustomPermissionPage,
@@ -26,6 +29,7 @@ from wagtail.test.testapp.models import (
     SimpleParentPage,
     SingletonPageViaMaxCount,
 )
+from wagtail.test.testapp.wagtail_hooks import RestrictedPagePermissionPolicy
 from wagtail.test.utils import Page, PageFixturesMixin
 
 
@@ -1113,3 +1117,75 @@ class TestPagePermissionModel(PageFixturesMixin, TestCase):
         self.assertEqual(
             group_permission.permission.codename, Page.PERMISSION_CODENAMES.ADD
         )
+
+
+class TestPagePermissionTesterWithCustomPolicy(PageFixturesMixin, TestCase):
+    fixtures = ["test.json"]
+
+    def setUp(self):
+        patcher = mock.patch.dict(
+            policy_registry.values_by_class,
+            {AbstractPage: RestrictedPagePermissionPolicy()},
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.moderator = get_user_model().objects.get(
+            email="eventmoderator@example.com"
+        )
+        self.events_index = EventIndex.objects.get(url_path="/home/events/")
+        self.christmas_page = EventPage.objects.get(url_path="/home/events/christmas/")
+
+    def test_deny_action(self):
+        self.christmas_page.title += " [DENY publish]"
+        perms = self.christmas_page.permissions_for_user(self.moderator)
+
+        self.assertTrue(perms.can_edit())
+        self.assertTrue(perms.can_lock())
+        self.assertFalse(perms.can_publish())
+        self.assertFalse(perms.can_unpublish())
+        self.assertFalse(
+            policy_registry.get(self.christmas_page).user_has_permission_for_instance(
+                self.moderator, "publish", self.christmas_page
+            )
+        )
+
+    def test_restricted(self):
+        self.christmas_page.title += " [RESTRICTED]"
+        perms = self.christmas_page.permissions_for_user(self.moderator)
+
+        self.assertFalse(perms.can_add_subpage())
+        self.assertFalse(perms.can_edit())
+        self.assertFalse(perms.can_delete())
+        self.assertFalse(perms.can_publish())
+        self.assertFalse(perms.can_lock())
+        self.assertFalse(perms.can_unlock())
+
+    def test_destination(self):
+        perms = self.christmas_page.permissions_for_user(self.moderator)
+        self.assertTrue(perms.can_move_to(self.events_index))
+        self.assertTrue(perms.can_copy_to(self.events_index))
+
+        self.events_index.title += " [DENY add]"
+        self.assertFalse(perms.can_move_to(self.events_index))
+        self.assertFalse(perms.can_copy_to(self.events_index))
+
+    def test_superuser_is_not_affected(self):
+        superuser = get_user_model().objects.get(email="superuser@example.com")
+        self.christmas_page.title += " [RESTRICTED]"
+        perms = self.christmas_page.permissions_for_user(superuser)
+
+        self.assertTrue(perms.can_edit())
+        self.assertTrue(perms.can_publish())
+
+
+class TestPagePermissionTesterInactiveUser(PageFixturesMixin, TestCase):
+    fixtures = ["test.json"]
+
+    def test_can_lock_and_unlock(self):
+        moderator = get_user_model().objects.get(email="eventmoderator@example.com")
+        moderator.is_active = False
+        christmas_page = EventPage.objects.get(url_path="/home/events/christmas/")
+        perms = christmas_page.permissions_for_user(moderator)
+
+        self.assertFalse(perms.can_lock())
+        self.assertFalse(perms.can_unlock())
