@@ -399,35 +399,53 @@ class PageQuerySet(SearchableQuerySetMixin, SpecificQuerySetMixin, TreeQuerySet)
     def private_q(self):
         from wagtail.models import PageViewRestriction
 
-        # A page is private if its path starts with the path of a restricted
-        # page. Treebeard paths encode depth (each level adds `steplen`
-        # characters), so that is the same as the first len(restricted path)
-        # characters matching, and no separate depth check is needed. Grouping
-        # the paths by length gives one `LEFT(path, n) IN (...)` condition per
-        # depth rather than one condition per restriction, which gets slow to
-        # build and to evaluate on sites with many restrictions.
-        steplen = self.model.steplen
-        restricted_paths = set()
-        paths_by_length = defaultdict(list)
-        for path in sorted(
-            set(PageViewRestriction.objects.values_list("page__path", flat=True))
+        # Wagtail ORs one ``descendant_of_q(page, inclusive=True)`` per
+        # ``PageViewRestriction``, i.e. ``path LIKE 'p%' AND depth >= d`` per
+        # restriction. With hundreds of restrictions that costs tens to hundreds of
+        # milliseconds per call in ORM query building and SQL compilation alone
+
+        # Most restricted pages are leaves, and a leaf has no descendants to match,
+        # so all of them collapse into a single ``id__in``. Only restricted pages
+        # with children need a ``path__startswith`` clause, and only when no
+        # restricted ancestor already covers them. It reads the restrictions in one
+        # query, as the original does, and matches the same rows.
+
+        # The result must stay plain lookups on indexed ``FilterField``s, because
+        # ``.public()`` querysets are passed to the search backends, 
+        # which translate the WHERE clause into their own filters. An expression such as
+        # ``Q(In(Left("path", n), ...))`` raises ``AttributeError: 'Left' object has
+        # no attribute 'target'``. ``id`` is used rather than ``pk`` because on
+        # specific page types ``pk`` is ``page_ptr_id``, which the search backends
+        # silently drop from filters.
+
+        # Leaves are identified by treebeard's ``numchild``, which ``add_child()``
+        # and ``move()`` keep up to date in the same transaction as the tree change
+
+        leaf_ids = set()
+        subtree_paths = set()
+        for page_id, path, numchild in PageViewRestriction.objects.values_list(
+            "page_id", "page__path", "page__numchild"
         ):
-            # Skip restrictions inside an already restricted section; sorting
-            # puts each path after any of its ancestors.
-            if any(
-                path[:length] in restricted_paths
-                for length in range(steplen, len(path), steplen)
-            ):
-                continue
-            restricted_paths.add(path)
-            paths_by_length[len(path)].append(path)
+            if numchild:
+                subtree_paths.add(path)
+            else:
+                leaf_ids.add(page_id)
+
+        # Drop subtrees nested in another restricted subtree: sorted, an ancestor's
+        # path comes directly before its descendants' paths.
+        top_paths = []
+        for path in sorted(subtree_paths):
+            if not top_paths or not path.startswith(top_paths[-1]):
+                top_paths.append(path)
 
         q = Q()
-        for length, paths in paths_by_length.items():
-            q |= Q(In(Left("path", length), paths))
+        if leaf_ids:
+            q |= Q(id__in=sorted(leaf_ids))
+        for path in top_paths:
+            q |= Q(path__startswith=path)
 
         # do not match any page if no private section exists.
-        return q if q else Q(pk__in=[])
+        return q if q else Q(id__in=[])
 
     def public(self):
         """
