@@ -526,6 +526,10 @@ class TestPageQuerySet(PageFixturesMixin, TestCase):
             PageViewRestriction.objects.create(
                 page=Page.objects.get(url_path=url_path), password="hello"
             )
+        PageViewRestriction.objects.create(
+            page=Page.objects.get(url_path="/home/about-us/"),
+            restriction_type=PageViewRestriction.LOGIN,
+        )
 
         expected_private = set()
         for restriction in PageViewRestriction.objects.select_related("page"):
@@ -536,14 +540,16 @@ class TestPageQuerySet(PageFixturesMixin, TestCase):
             )
         all_pages = set(Page.objects.values_list("pk", flat=True))
 
-        self.assertEqual(
-            set(Page.objects.not_public().values_list("pk", flat=True)),
-            expected_private,
-        )
-        self.assertEqual(
-            set(Page.objects.public().values_list("pk", flat=True)),
-            all_pages - expected_private,
-        )
+        with self.assertNumQueries(2):
+            self.assertEqual(
+                set(Page.objects.not_public().values_list("pk", flat=True)),
+                expected_private,
+            )
+        with self.assertNumQueries(2):
+            self.assertEqual(
+                set(Page.objects.public().values_list("pk", flat=True)),
+                all_pages - expected_private,
+            )
         # A sibling of restricted pages stays public
         christmas = Page.objects.get(url_path="/home/events/christmas/")
         self.assertIn(christmas, Page.objects.public())
