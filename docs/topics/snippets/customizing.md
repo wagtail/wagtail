@@ -99,6 +99,16 @@ You can customize the listing view to add custom columns, filters, pagination, e
 
 Additionally, you can customize the base queryset for the listing view by overriding the {meth}`~SnippetViewSet.get_queryset` method.
 
+If you use a [custom permission policy](per_instance_permission_checks) for the model, the queryset you return takes the place of the policy's queryset, so filter it by permission yourself:
+
+```python
+class MemberViewSet(SnippetViewSet):
+    def get_queryset(self, request):
+        return self.permission_policy.instances_user_has_any_permission_for(
+            request.user, ["add", "change", "delete", "view"]
+        ).filter(is_active=True)
+```
+
 ## Copy view
 
 The copy view is enabled by default and will be accessible by users with the 'add' permission on the model. To disable it, set {attr}`~.ModelViewSet.copy_view_enabled` to `False`. Refer to [the copy view customizations for `ModelViewSet`](modelviewset_copy) for more details.
