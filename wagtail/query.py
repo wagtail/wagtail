@@ -8,8 +8,7 @@ from django.apps import apps
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import CharField, Prefetch, Q
 from django.db.models.expressions import Exists, OuterRef
-from django.db.models.functions import Cast, Left, Length, Substr
-from django.db.models.lookups import In
+from django.db.models.functions import Cast, Length, Substr
 from django.db.models.query import ModelIterable
 from treebeard.mp_tree import MP_NodeQuerySet
 
