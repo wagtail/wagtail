@@ -765,3 +765,18 @@ class TestRevisionsCanViewRevisions(WagtailTestUtils, TestCase):
             )
         )
         self.assertRedirects(response, reverse("wagtailadmin_home"))
+
+    def test_revert_revision(self):
+        response = self.client.get(
+            reverse(
+                "wagtailadmin_pages:revisions_revert",
+                args=(self.page.id, self.revision.id),
+            )
+        )
+        self.assertRedirects(response, reverse("wagtailadmin_home"))
+
+    def test_edit(self):
+        response = self.client.get(
+            reverse("wagtailadmin_pages:edit", args=(self.page.id,))
+        )
+        self.assertEqual(response.status_code, 200)
