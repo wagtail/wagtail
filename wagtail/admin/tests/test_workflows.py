@@ -31,6 +31,7 @@ from wagtail.admin.utils import (
 )
 from wagtail.locks import BasicLock
 from wagtail.models import (
+    AbstractPage,
     GroupApprovalTask,
     GroupPagePermission,
     PageViewRestriction,
@@ -42,6 +43,7 @@ from wagtail.models import (
     WorkflowState,
     WorkflowTask,
 )
+from wagtail.permission_policies.pages import PagePermissionPolicy
 from wagtail.permissions import policy_registry
 from wagtail.signals import page_published, published
 from wagtail.test.testapp.models import (
@@ -4545,6 +4547,30 @@ class TestWorkflowUsageView(WagtailTestUtils, TestCase):
             object_set,
             {self.home_page.id, self.child_page_with_default_workflow.id},
         )
+
+    def test_page_permission_policy(self):
+        excluded_page = self.child_page_with_default_workflow
+
+        class DistinctPagePermissionPolicy(PagePermissionPolicy):
+            def instances_user_has_any_permission_for(self, user, actions):
+                return (
+                    super()
+                    .instances_user_has_any_permission_for(user, actions)
+                    .exclude(pk=excluded_page.pk)
+                    .distinct()
+                )
+
+        with mock.patch.dict(
+            policy_registry.values_by_class,
+            {AbstractPage: DistinctPagePermissionPolicy()},
+        ):
+            response = self.client.get(
+                reverse("wagtailadmin_workflows:usage", args=[self.workflow.id])
+            )
+
+        self.assertEqual(response.status_code, 200)
+        object_set = {page.id for page in response.context["object_list"]}
+        self.assertEqual(object_set, {self.home_page.id})
 
     def test_with_no_permission(self):
         group = Group.objects.create(name="test group")
