@@ -1,5 +1,6 @@
 import unittest
 from io import StringIO
+from unittest import mock
 
 import swapper
 from django.contrib.auth.models import Group, Permission
@@ -10,6 +11,8 @@ from django.urls import reverse
 from wagtail.api.v3.tests.base import TestV3Base
 from wagtail.models import GroupPagePermission, Locale, Site
 from wagtail.models.view_restrictions import BaseViewRestriction
+from wagtail.permission_policies.pages import PagePermissionPolicy
+from wagtail.permissions import policy_registry
 from wagtail.test.demosite import models
 from wagtail.test.utils import Page, PageFixturesMixin, WagtailTestUtils
 
@@ -153,6 +156,28 @@ class TestV3PageListing(TestV3PageListingBase, TestCase):
         self.login(username="alice", password="password")
         content = self.get_response().json()
         self.assertEqual(content["count"], old_total_count)
+
+    def test_permission_policy_registered_for_page_type(self):
+        class ExcludePagePolicy(PagePermissionPolicy):
+            def instances_user_has_any_permission_for(self, user, actions):
+                return (
+                    super()
+                    .instances_user_has_any_permission_for(user, actions)
+                    .exclude(pk=16)
+                )
+
+        self.login()
+        self.assertIn(16, self.get_all_page_ids())
+
+        with mock.patch.dict(
+            policy_registry.values_by_class,
+            {models.BlogEntryPage: ExcludePagePolicy(models.BlogEntryPage)},
+        ):
+            content = self.get_response(type="demosite.BlogEntryPage").json()
+
+        page_ids = self.get_page_id_list(content)
+        self.assertTrue(page_ids)
+        self.assertNotIn(16, page_ids)
 
     @override_settings(WAGTAIL_I18N_ENABLED=True)
     def test_i18n_translation_pages_included_in_listing(self):
