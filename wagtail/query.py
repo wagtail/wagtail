@@ -398,27 +398,15 @@ class PageQuerySet(SearchableQuerySetMixin, SpecificQuerySetMixin, TreeQuerySet)
     def private_q(self):
         from wagtail.models import PageViewRestriction
 
-        # Wagtail ORs one ``descendant_of_q(page, inclusive=True)`` per
-        # ``PageViewRestriction``, i.e. ``path LIKE 'p%' AND depth >= d`` per
-        # restriction. With hundreds of restrictions that costs tens to hundreds of
-        # milliseconds per call in ORM query building and SQL compilation alone
-
-        # Most restricted pages are leaves, and a leaf has no descendants to match,
-        # so all of them collapse into a single ``id__in``. Only restricted pages
-        # with children need a ``path__startswith`` clause, and only when no
-        # restricted ancestor already covers them. It reads the restrictions in one
-        # query, as the original does, and matches the same rows.
-
-        # The result must stay plain lookups on indexed ``FilterField``s, because
-        # ``.public()`` querysets are passed to the search backends, 
-        # which translate the WHERE clause into their own filters. An expression such as
-        # ``Q(In(Left("path", n), ...))`` raises ``AttributeError: 'Left' object has
-        # no attribute 'target'``. ``id`` is used rather than ``pk`` because on
-        # specific page types ``pk`` is ``page_ptr_id``, which the search backends
-        # silently drop from filters.
-
-        # Leaves are identified by treebeard's ``numchild``, which ``add_child()``
-        # and ``move()`` keep up to date in the same transaction as the tree change
+        # Restricted pages without children (per treebeard's ``numchild``) are
+        # matched with a single ``id__in``. Only those with children need a
+        # ``path__startswith``, and only when no restricted ancestor covers them.
+        # This keeps the condition small on sites with many restrictions.
+        #
+        # Use only plain lookups on ``FilterField``s here, as search backends
+        # translate ``.public()`` querysets into their own filters and fail on
+        # expressions. ``id`` is used rather than ``pk``, which on specific page
+        # types is ``page_ptr_id`` and is dropped by the search backends.
 
         leaf_ids = set()
         subtree_paths = set()
