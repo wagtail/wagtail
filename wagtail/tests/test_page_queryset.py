@@ -802,6 +802,41 @@ class TestPageQuerySetSearch(PageFixturesMixin, TransactionTestCase):
             ],
         )
 
+    def test_search_public_and_not_public(self):
+        PageViewRestriction.objects.create(
+            page=Page.objects.get(url_path="/home/events/someone-elses-event/"),
+            password="hello",
+        )
+
+        pages = EventPage.objects.public().search("moon", fields=["location"])
+        self.assertEqual(
+            list(pages),
+            [
+                Page.objects.get(
+                    url_path="/home/events/tentative-unpublished-event/"
+                ).specific
+            ],
+        )
+
+        pages = EventPage.objects.not_public().search("moon", fields=["location"])
+        self.assertEqual(
+            list(pages),
+            [Page.objects.get(url_path="/home/events/someone-elses-event/").specific],
+        )
+
+        pages = EventPage.objects.public().search("marks", fields=["location"])
+        self.assertEqual(list(pages), [])
+
+        pages = EventPage.objects.not_public().search("marks", fields=["location"])
+        self.assertEqual(
+            list(pages),
+            [
+                Page.objects.get(
+                    url_path="/home/secret-plans/steal-underpants/"
+                ).specific
+            ],
+        )
+
     def test_unpublish(self):
         # set up a listener for the unpublish signal
         unpublish_signals_fired = []
