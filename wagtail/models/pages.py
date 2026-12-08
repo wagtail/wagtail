@@ -2520,16 +2520,16 @@ class PagePermissionTester:
         return self.can_publish()
 
     def can_lock(self):
-        if self.user.is_superuser:
+        if self.user.is_superuser and "lock" in self.permissions:
             return True
+
         current_workflow_task = self.page.current_workflow_task
         if current_workflow_task:
-            return current_workflow_task.user_can_lock(self.page, self.user)
+            return self.user.is_superuser or current_workflow_task.user_can_lock(
+                self.page, self.user
+            )
 
-        if "lock" in self.permissions:
-            return True
-
-        return False
+        return "lock" in self.permissions
 
     def can_unlock(self):
         if self.user.is_superuser:

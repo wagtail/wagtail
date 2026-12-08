@@ -1177,6 +1177,20 @@ class TestPagePermissionTesterWithCustomPolicy(PageFixturesMixin, TestCase):
         self.assertTrue(perms.can_edit())
         self.assertTrue(perms.can_publish())
 
+    def test_superuser_lock(self):
+        superuser = get_user_model().objects.get(email="superuser@example.com")
+        self.christmas_page.title += " [DENY lock]"
+        perms = self.christmas_page.permissions_for_user(superuser)
+
+        self.assertFalse(perms.can_lock())
+        self.assertTrue(perms.can_unlock())
+
+        with mock.patch.object(
+            EventPage, "current_workflow_task", new_callable=mock.PropertyMock
+        ) as current_workflow_task:
+            current_workflow_task.return_value.user_can_lock.return_value = False
+            self.assertTrue(perms.can_lock())
+
 
 class TestPagePermissionTesterInactiveUser(PageFixturesMixin, TestCase):
     fixtures = ["test.json"]
