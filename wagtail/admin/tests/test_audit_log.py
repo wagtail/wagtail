@@ -666,31 +666,15 @@ class TestAuditLogAdmin(AdminTemplateTestUtils, WagtailTestUtils, TestCase):
                 for url in view_urls:
                     self.assertTrue(soup.select(f'a[href="{url}"]'))
 
-    def test_page_history_respects_can_view_revisions(self):
+    def test_page_history_requires_can_view_revisions(self):
         page = CustomPermissionPage(title="Custom", slug="custom")
         self.root_page.add_child(instance=page)
-        revision_1 = page.save_revision(log_action=True)
-        revision_2 = page.save_revision(log_action=True)
         self.login(user=self.administrator)
 
         response = self.client.get(
             reverse("wagtailadmin_pages:history", args=(page.id,))
         )
-        self.assertEqual(response.status_code, HTTPStatus.OK)
-        soup = self.get_soup(response.content)
-        for url in [
-            reverse("wagtailadmin_pages:revisions_view", args=(page.id, revision_2.id)),
-            reverse(
-                "wagtailadmin_pages:revisions_compare",
-                args=(page.id, revision_1.id, revision_2.id),
-            ),
-        ]:
-            with self.subTest(url=url):
-                self.assertFalse(soup.select(f'a[href="{url}"]'))
-        revert_url = reverse(
-            "wagtailadmin_pages:revisions_revert", args=(page.id, revision_1.id)
-        )
-        self.assertTrue(soup.select(f'a[href="{revert_url}"]'))
+        self.assertRedirects(response, reverse("wagtailadmin_home"))
 
     def test_num_queries(self):
         self.login(user=self.editor)

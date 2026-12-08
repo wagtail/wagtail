@@ -94,7 +94,9 @@ class RevisionsView(PreviewRevision):
         page = get_object_or_404(Page, id=self.pk).specific
 
         perms = page.permissions_for_user(self.request.user)
-        if not (perms.can_publish() or perms.can_edit()):
+        if not (
+            perms.can_view_revisions() and (perms.can_publish() or perms.can_edit())
+        ):
             raise PermissionDenied
 
         return page
@@ -114,7 +116,9 @@ class RevisionsCompareView(GenericPageBreadcrumbsMixin, GenericRevisionsCompareV
         page = get_object_or_404(Page, id=self.pk).specific
 
         perms = page.permissions_for_user(self.request.user)
-        if not (perms.can_publish() or perms.can_edit()):
+        if not (
+            perms.can_view_revisions() and (perms.can_publish() or perms.can_edit())
+        ):
             raise PermissionDenied
 
         return page
