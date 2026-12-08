@@ -425,7 +425,7 @@ class PageQuerySet(SearchableQuerySetMixin, SpecificQuerySetMixin, TreeQuerySet)
         subtree_paths = set()
         for page_id, path, numchild in PageViewRestriction.objects.values_list(
             "page_id", "page__path", "page__numchild"
-        ):
+        ).distinct():
             if numchild:
                 subtree_paths.add(path)
             else:
