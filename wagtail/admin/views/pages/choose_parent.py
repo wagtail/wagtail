@@ -25,7 +25,7 @@ class ChooseParentView(LocaleMixin, WagtailAdminTemplateMixin, FormView):
 
     @cached_property
     def permission_policy(self):
-        return policy_registry.get_by_type(self.model)
+        return policy_registry.get_by_type(Page)
 
     def get_valid_parent_pages(self, user):
         """
@@ -49,26 +49,12 @@ class ChooseParentView(LocaleMixin, WagtailAdminTemplateMixin, FormView):
             allowed_parent_pages = allowed_parent_pages.filter(locale=self.locale)
 
         # Get queryset of pages where the user has permission to add subpages
-        if user.is_superuser:
-            pages_where_user_can_add = Page.objects.all()
-        else:
-            pages_where_user_can_add = Page.objects.none()
-
-            perms = {
-                perm
-                for perm in self.permission_policy.get_cached_permissions_for_user(user)
-                if perm.permission.codename == Page.PERMISSION_CODENAMES.ADD
-            }
-
-            for perm in perms:
-                # user has add permission on any subpage of perm.page
-                # (including perm.page itself)
-                pages_where_user_can_add |= Page.objects.descendant_of(
-                    perm.page, inclusive=True
-                )
+        pages_where_user_can_add = (
+            self.permission_policy.instances_user_has_permission_for(user, "add")
+        )
 
         # Combine them
-        return allowed_parent_pages & pages_where_user_can_add
+        return allowed_parent_pages.filter(pk__in=pages_where_user_can_add.values("pk"))
 
     def get(self, request, *args, **kwargs):
         parents = self.get_valid_parent_pages(request.user)

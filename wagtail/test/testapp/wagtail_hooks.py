@@ -326,6 +326,16 @@ class RestrictedPagePermissionPolicy(PagePermissionPolicy):
             action for action in actions if f"[DENY {action}]" not in instance.title
         }
 
+    def instances_user_has_any_permission_for(self, user, actions):
+        instances = super().instances_user_has_any_permission_for(user, actions)
+        if user.is_superuser:
+            return instances
+        instances = instances.exclude(title__contains="[RESTRICTED]")
+        if len(actions) == 1:
+            [action] = actions
+            instances = instances.exclude(title__contains=f"[DENY {action}]")
+        return instances
+
 
 class FullFeaturedPermissionPolicy(RestrictedInstancePermissionPolicy):
     def user_has_permission(self, user, action):
