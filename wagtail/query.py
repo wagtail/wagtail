@@ -409,19 +409,23 @@ class PageQuerySet(SearchableQuerySetMixin, SpecificQuerySetMixin, TreeQuerySet)
         # types is ``page_ptr_id`` and is dropped by the search backends.
 
         leaf_ids = set()
-        subtree_paths = set()
-        for page_id, path, numchild in PageViewRestriction.objects.values_list(
-            "page_id", "page__path", "page__numchild"
-        ).distinct():
+        subtree_paths = []
+        for page_id, path, numchild in (
+            PageViewRestriction.objects.values_list(
+                "page_id", "page__path", "page__numchild"
+            )
+            .distinct()
+            .order_by("page__path")
+        ):
             if numchild:
-                subtree_paths.add(path)
+                subtree_paths.append(path)
             else:
                 leaf_ids.add(page_id)
 
-        # Drop subtrees nested in another restricted subtree: sorted, an ancestor's
-        # path comes directly before its descendants' paths.
+        # Drop subtrees nested in another restricted subtree: ordered by path, an
+        # ancestor's path comes directly before its descendants' paths.
         top_paths = []
-        for path in sorted(subtree_paths):
+        for path in subtree_paths:
             if not top_paths or not path.startswith(top_paths[-1]):
                 top_paths.append(path)
 
