@@ -6,6 +6,86 @@ import { getViolationMessage } from './contentChecker';
 
 let nextAnnotationId = 0;
 
+const TABLE_INTERNAL_TAGS = new Set([
+  'CAPTION',
+  'COL',
+  'COLGROUP',
+  'TBODY',
+  'TD',
+  'TFOOT',
+  'TH',
+  'THEAD',
+  'TR',
+]);
+
+const TABLE_INTERNAL_DISPLAYS = new Set([
+  'table',
+  'inline-table',
+  'table-caption',
+  'table-column',
+  'table-column-group',
+  'table-footer-group',
+  'table-header-group',
+  'table-row',
+  'table-row-group',
+]);
+
+/**
+ * Insert an inline annotation right after `targetElement` in document order,
+ * or after the enclosing structural container when inserting a sibling directly
+ * after `targetElement` would break layout or HTML structure (e.g. table rows
+ * or sections, select/datalist, picture, media, or SVG internals).
+ */
+const insertAnnotation = (
+  targetElement: Element,
+  annotation: InlineUserbar,
+) => {
+  let anchor: Element = targetElement;
+
+  // Inserting a sibling inside table rows/sections/colgroups creates extra
+  // anonymous table cells or rows; place the annotation after the table instead.
+  if (TABLE_INTERNAL_TAGS.has(anchor.tagName.toUpperCase())) {
+    anchor = anchor.closest('table') || anchor;
+  }
+
+  // Avoid inserting HTML elements inside restrictive containers.
+  if (anchor instanceof SVGElement && anchor.tagName.toLowerCase() !== 'svg') {
+    anchor = anchor.closest('svg') || anchor;
+  } else {
+    anchor =
+      anchor.closest('select, datalist, picture, audio, video') || anchor;
+  }
+
+  // Also handle elements laid out as CSS tables without semantic table tags.
+  while (
+    anchor.parentElement &&
+    TABLE_INTERNAL_DISPLAYS.has(getComputedStyle(anchor.parentElement).display)
+  ) {
+    anchor = anchor.parentElement;
+  }
+
+  if (
+    !anchor.parentElement ||
+    anchor === document.documentElement ||
+    anchor === document.body ||
+    anchor.closest('head')
+  ) {
+    document.body?.appendChild(annotation);
+    return;
+  }
+
+  // Keep annotations in document order when multiple share the same anchor.
+  while (
+    anchor.nextElementSibling?.tagName.toLowerCase() ===
+    'wagtail-inline-userbar'
+  ) {
+    anchor = anchor.nextElementSibling;
+  }
+
+  // Risk of conflicts with sibling / hierarchy selectors (+, ~, :nth-child, :last-child).
+  anchor.insertAdjacentElement('afterend', annotation);
+};
+
 /**
  * Lightweight inline annotation that displays CMS information or interactions
  * related to a specific page element.
@@ -163,6 +243,7 @@ export class InlineUserbar extends HTMLElement {
   }
 
   toggleTargetOutline(outline: boolean) {
+    if (!this.targetElement) return;
     if (outline) {
       this.targetElement.style.outline = '1px solid #CD4444';
       this.targetElement.style.boxShadow = '0px 0px 12px 1px #FF0000';
@@ -174,14 +255,16 @@ export class InlineUserbar extends HTMLElement {
 
   disconnectedCallback() {
     this.toggleTargetOutline(false);
-    this.tippyInstance.destroy();
-    this.resizeObserver.disconnect();
+    this.tippyInstance?.destroy();
+    this.resizeObserver?.disconnect();
   }
 
   /**
    * Create annotation elements for content checker violations and insert
-   * them right after each problem element so keyboard tab order follows
-   * document reading order. Returns the created elements for cleanup.
+   * them right after each problem element (or its enclosing structural
+   * container, such as a table) so keyboard tab order follows document
+   * reading order without breaking layout. Returns the created elements
+   * for cleanup.
    */
   static createAnnotations(
     violations: Result[],
@@ -210,8 +293,7 @@ export class InlineUserbar extends HTMLElement {
           el.setAttribute('data-error-name', name);
           el.setAttribute('data-help-text', helpText);
 
-          // Risk of conflicts with sibling / hierarchy selectors (+, ~, :nth-child, :last-child).
-          targetElement.insertAdjacentElement('afterend', el);
+          insertAnnotation(targetElement, el);
           annotations.push(el);
         }
       }
