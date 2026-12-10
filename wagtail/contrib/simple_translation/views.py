@@ -5,6 +5,7 @@ from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
+from django.utils.functional import cached_property
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.generic import TemplateView
@@ -97,12 +98,16 @@ class SubmitTranslationView(SingleObjectMixin, TemplateView):
         return self.render_to_response(context)
 
     def dispatch(self, request, *args, **kwargs):
-        if not request.user.has_perms(["simple_translation.submit_translation"]):
+        self.check_permissions()
+        return super().dispatch(request, *args, **kwargs)
+
+    def check_permissions(self):
+        if not self.request.user.has_perms(["simple_translation.submit_translation"]):
             raise PermissionDenied
 
-        self.object = self.get_object()
-
-        return super().dispatch(request, *args, **kwargs)
+    @cached_property
+    def object(self):
+        return self.get_object()
 
 
 class SubmitPageTranslationView(SubmitTranslationView):
@@ -111,15 +116,17 @@ class SubmitPageTranslationView(SubmitTranslationView):
     def get_subtitle(self):
         return self.object.get_admin_display_title()
 
+    def check_permissions(self):
+        super().check_permissions()
+        if not self.object.permissions_for_user(self.request.user).can_edit():
+            raise PermissionDenied
+
     def get_object(self):
         page = get_object_or_404(Page, id=self.kwargs["page_id"]).specific
 
         # Can't translate the root page
         if page.is_root():
             raise Http404
-
-        if not page.permissions_for_user(self.request.user).can_edit():
-            raise PermissionDenied
 
         return page
 
@@ -143,6 +150,13 @@ class SubmitSnippetTranslationView(SubmitTranslationView):
             "model_name": self.object._meta.verbose_name
         }
 
+    def check_permissions(self):
+        super().check_permissions()
+        if not policy_registry.get(self.object).user_has_permission_for_instance(
+            self.request.user, "change", self.object
+        ):
+            raise PermissionDenied
+
     def get_object(self):
         model = get_snippet_model_from_url_params(
             self.kwargs["app_label"], self.kwargs["model_name"]
@@ -154,11 +168,6 @@ class SubmitSnippetTranslationView(SubmitTranslationView):
         object = get_object_or_404(model, pk=unquote(str(self.kwargs["pk"])))
         if isinstance(object, DraftStateMixin):
             object = object.get_latest_revision_as_object()
-
-        if not policy_registry.get_by_type(model).user_has_permission_for_instance(
-            self.request.user, "change", object
-        ):
-            raise PermissionDenied
 
         return object
 
