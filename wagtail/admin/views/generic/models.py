@@ -808,21 +808,24 @@ class CopyViewMixin:
     # source object is handled separately.
     instance_for_permission = None
 
-    def get_object(self, queryset=None):
-        obj = get_object_or_404(
-            self.model, pk=unquote(str(self.kwargs[self.pk_url_kwarg]))
-        )
-        if (
-            self.permission_policy
-            and not self.permission_policy.user_has_any_permission_for_instance(
-                self.request.user, ["change", "view"], obj
-            )
+    def check_permissions(self):
+        super().check_permissions()
+        if not self.user_has_any_permission_for_instance(
+            ["change", "view"], self.source_object
         ):
             raise PermissionDenied
-        return obj
+
+    @cached_property
+    def source_object(self):
+        return self.get_object()
+
+    def get_object(self, queryset=None):
+        return get_object_or_404(
+            self.model, pk=unquote(str(self.kwargs[self.pk_url_kwarg]))
+        )
 
     def get_initial_form_instance(self):
-        return self.get_object()
+        return self.source_object
 
 
 class CopyView(CopyViewMixin, CreateView):
