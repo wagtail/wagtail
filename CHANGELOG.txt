@@ -9,6 +9,7 @@ Changelog
  * Fix: Require POST requests for XLSX/CSV export endpoints (Matt Westcott, Sage Abdullah)
  * Fix: Avoid sending `Content-Encoding: None` headers on documents served via sendfile (Dan Tompkins)
  * Docs: Add guidelines on bug reports found through automated scanning (Matt Westcott)
+ * Docs: Document behaviour of `WAGTAILSIMPLETRANSLATION_SYNC_PAGE_TREE` under limited permissions (Matt Westcott)
  * Maintenance: Ignore `cached_property` deprecation in project template tests on Django 6.2+ (Sage Abdullah)
  * Maintenance: Remove jQuery usage in the privacy switch (Naman Khandelwal, Sage Abdullah)
  * Maintenance: Migrate `FilteredSelect` widget from jQuery to Stimulus `RulesController` (`w-rules`) (LB (Ben) Johnston)
