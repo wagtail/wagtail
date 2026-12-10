@@ -11,7 +11,14 @@ from django.utils import timezone
 from freezegun import freeze_time
 
 from wagtail.log_actions import LogContext, log
-from wagtail.models import GroupPagePermission, PageLogEntry, PageViewRestriction
+from wagtail.models import (
+    GroupApprovalTask,
+    GroupPagePermission,
+    PageLogEntry,
+    PageViewRestriction,
+    Workflow,
+    WorkflowTask,
+)
 from wagtail.test.testapp.models import CustomPermissionPage, SimplePage
 from wagtail.test.utils import Page, WagtailTestUtils
 from wagtail.test.utils.template_tests import AdminTemplateTestUtils
@@ -622,6 +629,51 @@ class TestAuditLogAdmin(AdminTemplateTestUtils, WagtailTestUtils, TestCase):
         )
         self.assertEqual(response.status_code, HTTPStatus.OK)
 
+    def test_page_history_for_workflow_reviewer(self):
+        reviewer = self.create_user("reviewer", password="password")
+        reviewer.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="wagtailadmin", codename="access_admin"
+            )
+        )
+        reviewers = Group.objects.create(name="Reviewers")
+        reviewer.groups.add(reviewers)
+        task = GroupApprovalTask.objects.create(name="Review")
+        task.groups.add(reviewers)
+        workflow = Workflow.objects.create(name="Review workflow")
+        WorkflowTask.objects.create(workflow=workflow, task=task, sort_order=1)
+        self.hello_page.save_revision()
+        workflow.start(self.hello_page, self.administrator)
+        self.login(user=reviewer)
+
+        response = self.client.get(
+            reverse(
+                "wagtailadmin_pages:history", kwargs={"page_id": self.hello_page.id}
+            ),
+        )
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+
+    def test_page_history_for_publisher_without_other_permissions(self):
+        publisher = self.create_user("publisher", password="password")
+        publishers = Group.objects.create(name="Publishers")
+        publishers.permissions.add(
+            Permission.objects.get(
+                content_type__app_label="wagtailadmin", codename="access_admin"
+            )
+        )
+        publisher.groups.add(publishers)
+        GroupPagePermission.objects.create(
+            group=publishers, page=self.hello_page, permission_type="publish"
+        )
+        self.login(user=publisher)
+
+        response = self.client.get(
+            reverse(
+                "wagtailadmin_pages:history", kwargs={"page_id": self.hello_page.id}
+            ),
+        )
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+
     def test_page_history_actions_for_publisher_without_edit_permission(self):
         publisher = self.create_user("publisher", password="password")
         publishers = Group.objects.create(name="Publishers")
@@ -666,31 +718,15 @@ class TestAuditLogAdmin(AdminTemplateTestUtils, WagtailTestUtils, TestCase):
                 for url in view_urls:
                     self.assertTrue(soup.select(f'a[href="{url}"]'))
 
-    def test_page_history_respects_can_view_revisions(self):
+    def test_page_history_requires_can_view_revisions(self):
         page = CustomPermissionPage(title="Custom", slug="custom")
         self.root_page.add_child(instance=page)
-        revision_1 = page.save_revision(log_action=True)
-        revision_2 = page.save_revision(log_action=True)
         self.login(user=self.administrator)
 
         response = self.client.get(
             reverse("wagtailadmin_pages:history", args=(page.id,))
         )
-        self.assertEqual(response.status_code, HTTPStatus.OK)
-        soup = self.get_soup(response.content)
-        for url in [
-            reverse("wagtailadmin_pages:revisions_view", args=(page.id, revision_2.id)),
-            reverse(
-                "wagtailadmin_pages:revisions_compare",
-                args=(page.id, revision_1.id, revision_2.id),
-            ),
-        ]:
-            with self.subTest(url=url):
-                self.assertFalse(soup.select(f'a[href="{url}"]'))
-        revert_url = reverse(
-            "wagtailadmin_pages:revisions_revert", args=(page.id, revision_1.id)
-        )
-        self.assertTrue(soup.select(f'a[href="{revert_url}"]'))
+        self.assertRedirects(response, reverse("wagtailadmin_home"))
 
     def test_num_queries(self):
         self.login(user=self.editor)

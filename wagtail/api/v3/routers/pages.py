@@ -375,7 +375,7 @@ def update_page(
 
 def _check_can_view_revisions(request: HttpRequest, page: Page) -> None:
     perms = page.permissions_for_user(request.user)
-    if not (perms.can_publish() or perms.can_edit()):
+    if not (perms.can_view_revisions() and (perms.can_publish() or perms.can_edit())):
         raise PermissionDenied
 
 

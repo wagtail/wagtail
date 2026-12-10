@@ -4,6 +4,7 @@ from django.urls import reverse
 
 from wagtail.api.v3.tests.base import TestV3Base
 from wagtail.models import GroupPagePermission
+from wagtail.test.testapp.models import CustomPermissionPage
 from wagtail.test.utils import Page, WagtailTestUtils
 
 
@@ -304,3 +305,21 @@ class TestV3PageRevisionsDetail(TestV3PageRevisionsBase):
         self.authorize(user)
         response = self.client.get(self.detail_url(self.home_page, revision))
         self.assertEqual(response.status_code, 200)
+
+
+class TestV3PageRevisionsCanViewRevisions(TestV3PageRevisionsBase):
+    def setUp(self):
+        super().setUp()
+        self.page = self.home_page.add_child(
+            instance=CustomPermissionPage(title="Custom", slug="custom")
+        )
+        self.revision = self.page.save_revision()
+        self.login()
+
+    def test_list(self):
+        response = self.client.get(self.list_url(self.page))
+        self.assertEqual(response.status_code, 403)
+
+    def test_detail(self):
+        response = self.client.get(self.detail_url(self.page, self.revision))
+        self.assertEqual(response.status_code, 403)

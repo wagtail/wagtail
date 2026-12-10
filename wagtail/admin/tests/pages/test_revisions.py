@@ -10,6 +10,7 @@ from freezegun import freeze_time
 from wagtail.admin.staticfiles import versioned_static
 from wagtail.models import GroupPagePermission
 from wagtail.test.testapp.models import (
+    CustomPermissionPage,
     DefaultStreamPage,
     EventPage,
     FormClassAdditionalFieldPage,
@@ -736,3 +737,46 @@ class TestRevisionsUnscheduleForUnpublishedPages(
                 id=self.unpublished_revision.id
             ).approved_go_live_at
         )
+
+
+class TestRevisionsCanViewRevisions(WagtailTestUtils, TestCase):
+    def setUp(self):
+        home_page = Page.objects.get(depth=2)
+        self.page = home_page.add_child(
+            instance=CustomPermissionPage(title="Custom", slug="custom")
+        )
+        self.revision = self.page.save_revision()
+        self.login()
+
+    def test_preview_revision(self):
+        response = self.client.get(
+            reverse(
+                "wagtailadmin_pages:revisions_view",
+                args=(self.page.id, self.revision.id),
+            )
+        )
+        self.assertRedirects(response, reverse("wagtailadmin_home"))
+
+    def test_compare_revisions(self):
+        response = self.client.get(
+            reverse(
+                "wagtailadmin_pages:revisions_compare",
+                args=(self.page.id, self.revision.id, "live"),
+            )
+        )
+        self.assertRedirects(response, reverse("wagtailadmin_home"))
+
+    def test_revert_revision(self):
+        response = self.client.get(
+            reverse(
+                "wagtailadmin_pages:revisions_revert",
+                args=(self.page.id, self.revision.id),
+            )
+        )
+        self.assertRedirects(response, reverse("wagtailadmin_home"))
+
+    def test_edit(self):
+        response = self.client.get(
+            reverse("wagtailadmin_pages:edit", args=(self.page.id,))
+        )
+        self.assertEqual(response.status_code, 200)

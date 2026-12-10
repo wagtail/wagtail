@@ -1,3 +1,5 @@
+from unittest import mock
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
@@ -13,8 +15,15 @@ from wagtail.admin.views.home import (
     WorkflowObjectsToModeratePanel,
 )
 from wagtail.coreutils import get_dummy_request
-from wagtail.models import GroupPagePermission, Workflow, WorkflowContentType
+from wagtail.models import (
+    AbstractPage,
+    GroupPagePermission,
+    Workflow,
+    WorkflowContentType,
+)
+from wagtail.permissions import policy_registry
 from wagtail.test.testapp.models import FullFeaturedSnippet, SimplePage
+from wagtail.test.testapp.wagtail_hooks import RestrictedPagePermissionPolicy
 from wagtail.test.utils import Page, PageFixturesMixin, WagtailTestUtils
 from wagtail.users.models import UserProfile
 
@@ -241,6 +250,51 @@ class TestLockedPagesQueryCount(PageFixturesMixin, WagtailTestUtils, TestCase):
         ]
         titles = [e.get_text(strip=True) for e in soup.select(".title-wrapper a")]
         self.assertEqual(titles, expected_titles)
+
+
+class TestLockedPagesPanelUnlockButton(PageFixturesMixin, WagtailTestUtils, TestCase):
+    fixtures = ["test.json"]
+
+    def setUp(self):
+        patcher = mock.patch.dict(
+            policy_registry.values_by_class,
+            {AbstractPage: RestrictedPagePermissionPolicy()},
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+        self.moderator = get_user_model().objects.get(
+            email="eventmoderator@example.com"
+        )
+        self.request = get_dummy_request()
+        self.request.user = self.moderator
+
+        self.christmas_page = Page.objects.get(url_path="/home/events/christmas/")
+        self.denied_page = Page.objects.get(
+            url_path="/home/events/tentative-unpublished-event/"
+        )
+        self.denied_page.title += " [DENY unlock]"
+        for page in [self.christmas_page, self.denied_page]:
+            page.locked = True
+            page.locked_by = self.moderator
+            page.locked_at = timezone.now()
+            page.save()
+
+    def test_unlock_button_checks_each_page(self):
+        html = LockedPagesPanel().render_html(
+            {"request": self.request, "csrf_token": "dummy"}
+        )
+        soup = self.get_soup(html)
+
+        self.assertEqual(len(soup.select(".title-wrapper a")), 2)
+        unlock_urls = [
+            button["data-w-action-url-value"]
+            for button in soup.select("button[data-w-action-url-value]")
+        ]
+        self.assertEqual(
+            unlock_urls,
+            [reverse("wagtailadmin_pages:unlock", args=(self.christmas_page.pk,))],
+        )
 
 
 class UserObjectsInWorkflowModerationQueryCount(

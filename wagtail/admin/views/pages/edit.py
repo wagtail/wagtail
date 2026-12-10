@@ -377,6 +377,9 @@ class EditView(
         if not self.page_perms.can_edit():
             raise PermissionDenied
 
+        if self.is_reverting and not self.page_perms.can_view_revisions():
+            raise PermissionDenied
+
         self.next_url = get_valid_next_url_from_request(self.request)
 
         response = self.run_hook("before_edit_page", self.request, self.page)

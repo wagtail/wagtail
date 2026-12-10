@@ -29,10 +29,10 @@ def get_pages_queryset(request: HttpRequest, model=Page):
     else:
         permission_policy = cast(
             PagePermissionPolicy,
-            policy_registry.get_by_type(Page),
+            policy_registry.get_by_type(model),
         )
 
-        if model is not Page and model is not permission_policy.model:
+        if model is not permission_policy.model:
             # A single page type has been specified, and the registered policy
             # is not specific to that page type (e.g. the default policy or a
             # custom one registered for the base page model). Re-instantiate the

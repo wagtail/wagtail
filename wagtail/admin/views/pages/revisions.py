@@ -16,6 +16,7 @@ from wagtail.admin.views.generic.models import (
 from wagtail.admin.views.generic.models import (
     RevisionsUnscheduleView as GenericRevisionsUnscheduleView,
 )
+from wagtail.admin.views.generic.permissions import PermissionCheckedMixin
 from wagtail.admin.views.generic.preview import PreviewRevision
 from wagtail.admin.views.pages.edit import EditView
 from wagtail.admin.views.pages.utils import GenericPageBreadcrumbsMixin
@@ -83,24 +84,27 @@ class RevisionsRevertView(EditView):
 
 
 @method_decorator(user_passes_test(user_has_any_page_permission), name="dispatch")
-class RevisionsView(PreviewRevision):
+class RevisionsView(PermissionCheckedMixin, PreviewRevision):
     model = Page
 
     def setup(self, request, page_id, revision_id, *args, **kwargs):
         # Rename path kwargs from pk to page_id
         return super().setup(request, page_id, revision_id, *args, **kwargs)
 
-    def get_object(self):
-        page = get_object_or_404(Page, id=self.pk).specific
-
-        perms = page.permissions_for_user(self.request.user)
-        if not (perms.can_publish() or perms.can_edit()):
+    def check_permissions(self):
+        perms = self.object.permissions_for_user(self.request.user)
+        if not (
+            perms.can_view_revisions() and (perms.can_publish() or perms.can_edit())
+        ):
             raise PermissionDenied
 
-        return page
+    def get_object(self):
+        return get_object_or_404(Page, id=self.pk).specific
 
 
-class RevisionsCompareView(GenericPageBreadcrumbsMixin, GenericRevisionsCompareView):
+class RevisionsCompareView(
+    GenericPageBreadcrumbsMixin, PermissionCheckedMixin, GenericRevisionsCompareView
+):
     history_url_name = "wagtailadmin_pages:history"
     edit_url_name = "wagtailadmin_pages:edit"
     header_icon = "doc-empty-inverse"
@@ -110,14 +114,15 @@ class RevisionsCompareView(GenericPageBreadcrumbsMixin, GenericRevisionsCompareV
     def dispatch(self, request, *args, **kwargs):
         return super().dispatch(request, *args, **kwargs)
 
-    def get_object(self, queryset=None):
-        page = get_object_or_404(Page, id=self.pk).specific
-
-        perms = page.permissions_for_user(self.request.user)
-        if not (perms.can_publish() or perms.can_edit()):
+    def check_permissions(self):
+        perms = self.object.permissions_for_user(self.request.user)
+        if not (
+            perms.can_view_revisions() and (perms.can_publish() or perms.can_edit())
+        ):
             raise PermissionDenied
 
-        return page
+    def get_object(self, queryset=None):
+        return get_object_or_404(Page, id=self.pk).specific
 
     def get_edit_handler(self):
         return self.object.get_edit_handler()
@@ -126,7 +131,7 @@ class RevisionsCompareView(GenericPageBreadcrumbsMixin, GenericRevisionsCompareV
         return self.object.get_admin_display_title()
 
 
-class RevisionsUnscheduleView(GenericRevisionsUnscheduleView):
+class RevisionsUnscheduleView(PermissionCheckedMixin, GenericRevisionsUnscheduleView):
     model = Page
     edit_url_name = "wagtailadmin_pages:edit"
     history_url_name = "wagtailadmin_pages:history"
@@ -137,12 +142,12 @@ class RevisionsUnscheduleView(GenericRevisionsUnscheduleView):
         # Rename path kwargs from pk to page_id
         return super().setup(request, page_id, revision_id, *args, **kwargs)
 
-    def get_object(self, queryset=None):
-        page = get_object_or_404(Page, id=self.pk).specific
-
-        if not page.permissions_for_user(self.request.user).can_unschedule():
+    def check_permissions(self):
+        if not self.object.permissions_for_user(self.request.user).can_unschedule():
             raise PermissionDenied
-        return page
+
+    def get_object(self, queryset=None):
+        return get_object_or_404(Page, id=self.pk).specific
 
     def get_object_display_title(self):
         return self.object.get_admin_display_title()

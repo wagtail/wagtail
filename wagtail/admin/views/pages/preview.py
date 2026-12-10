@@ -30,17 +30,15 @@ class ViewDraftView(View):
 
 
 class PreviewOnEditView(GenericPreviewOnEdit):
-    instance_for_permission = None
+    def check_permissions(self):
+        if not self.object.permissions_for_user(self.request.user).can_edit():
+            raise PermissionDenied
 
     def get_object(self):
-        page = get_object_or_404(
+        return get_object_or_404(
             Page.objects.select_related("latest_revision"),
             id=self.kwargs["page_id"],
         ).get_latest_revision_as_object()
-        page_perms = page.permissions_for_user(self.request.user)
-        if not page_perms.can_edit():
-            raise PermissionDenied
-        return page
 
     def get_form(self, query_dict):
         form_class = self.object.get_edit_handler().get_form_class()
@@ -88,12 +86,19 @@ class PreviewOnCreateView(PreviewOnEditView):
     def parent_object_id(self):
         return self.kwargs["parent_page_id"]
 
+    @cached_property
+    def parent_page(self):
+        return get_object_or_404(Page, id=self.parent_object_id).specific
+
+    def check_permissions(self):
+        if not self.parent_page.permissions_for_user(
+            self.request.user
+        ).can_add_subpage():
+            raise PermissionDenied
+
     def get_object(self):
         page = self.content_type.model_class()()
-        parent_page = get_object_or_404(Page, id=self.parent_object_id).specific
-        parent_page_perms = parent_page.permissions_for_user(self.request.user)
-        if not parent_page_perms.can_add_subpage():
-            raise PermissionDenied
+        parent_page = self.parent_page
 
         # We need to populate treebeard's path / depth fields in order to
         # pass validation. We can't make these 100% consistent with the rest

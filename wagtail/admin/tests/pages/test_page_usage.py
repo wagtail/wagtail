@@ -1,6 +1,8 @@
+from django.contrib.auth.models import Group, Permission
 from django.test import TestCase
 from django.urls import reverse
 
+from wagtail.models import GroupApprovalTask, Workflow, WorkflowTask
 from wagtail.test.testapp.models import (
     FormPageWithRedirect,
     PageChooserModel,
@@ -67,6 +69,27 @@ class TestPageUsage(AdminTemplateTestUtils, WagtailTestUtils, TestCase):
         classes = edit_link.attrs.get("class")
         self.assertIn("w-header-button", classes)
         self.assertIn("button", classes)
+
+    def test_workflow_reviewer(self):
+        self.user.is_superuser = False
+        self.user.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="wagtailadmin", codename="access_admin"
+            )
+        )
+        self.user.save()
+        reviewers = Group.objects.create(name="Reviewers")
+        self.user.groups.add(reviewers)
+        task = GroupApprovalTask.objects.create(name="Review")
+        task.groups.add(reviewers)
+        workflow = Workflow.objects.create(name="Review workflow")
+        WorkflowTask.objects.create(workflow=workflow, task=task, sort_order=1)
+        workflow.start(self.page, self.user)
+
+        response = self.client.get(
+            reverse("wagtailadmin_pages:usage", args=(self.page.id,))
+        )
+        self.assertEqual(response.status_code, 200)
 
     def test_has_private_usage(self):
         with self.captureOnCommitCallbacks(execute=True):

@@ -342,6 +342,52 @@ class TestPagePermissionPolicy(PermissionPolicyTestCase):
             )
         )
 
+    def test_get_actions_for_instance(self):
+        self.assertEqual(
+            self.policy.get_actions_for_instance(self.superuser, self.editor_page),
+            {"add", "bulk_delete", "change", "lock", "publish", "unlock"},
+        )
+        for user in [
+            self.inactive_superuser,
+            self.inactive_root_editor,
+            self.useless_user,
+            self.anonymous_user,
+        ]:
+            with self.subTest(user=user):
+                self.assertEqual(
+                    self.policy.get_actions_for_instance(user, self.useless_report),
+                    set(),
+                )
+        self.assertEqual(
+            self.policy.get_actions_for_instance(self.root_editor, self.useless_report),
+            {"change"},
+        )
+        self.assertEqual(
+            self.policy.get_actions_for_instance(self.report_editor, self.editor_page),
+            set(),
+        )
+        self.assertEqual(
+            self.policy.get_actions_for_instance(self.report_adder, self.adder_report),
+            {"add"},
+        )
+
+    def test_get_actions_for_instance_override(self):
+        class NoChangePolicy(PagePermissionPolicy):
+            def get_actions_for_instance(self, user, instance):
+                return super().get_actions_for_instance(user, instance) - {"change"}
+
+        policy = NoChangePolicy()
+        self.assertFalse(
+            policy.user_has_permission_for_instance(
+                self.report_editor, "change", self.useless_report
+            )
+        )
+        self.assertTrue(
+            policy.user_has_permission_for_instance(
+                self.report_adder, "change", self.adder_report
+            )
+        )
+
     def test_instances_user_has_permission_for(self):
         self.assertResultSetEqual(
             self.policy.instances_user_has_permission_for(

@@ -472,7 +472,7 @@ class WorkflowUsageView(PageListingMixin, PermissionCheckedMixin, BaseListingVie
             .instances_user_has_permission_for(self.request.user, "change")
             .filter(depth__gt=1)
         )
-        pages = self.object.all_pages() & editable_pages
+        pages = self.object.all_pages().filter(pk__in=editable_pages.values("pk"))
         pages = self.annotate_queryset(pages)
         return pages
 

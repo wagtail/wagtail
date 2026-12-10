@@ -4,8 +4,10 @@ from django.contrib.auth.models import Group, Permission
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from wagtail.models import GroupPagePermission, Locale
+from wagtail.models import AbstractPage, GroupPagePermission, Locale
+from wagtail.permissions import policy_registry
 from wagtail.test.testapp.models import BusinessIndex, EventIndex, EventPage, SimplePage
+from wagtail.test.testapp.wagtail_hooks import RestrictedPagePermissionPolicy
 from wagtail.test.utils import Page, PageFixturesMixin, WagtailTestUtils
 from wagtail.test.utils.template_tests import AdminTemplateTestUtils
 
@@ -157,6 +159,38 @@ class TestParentPageChooserView(
 
         # Should redirect to the add view with the only valid parent page
         response = self.client.get(self.view_url)
+        self.assertRedirects(
+            response,
+            reverse(
+                "wagtailadmin_pages:add",
+                args=("tests", "eventpage", parent_page.pk),
+            ),
+        )
+
+    def test_skip_parent_denied_by_permission_policy(self):
+        test_group = Group.objects.create(name="test_group")
+        test_group.permissions.add(Permission.objects.get(codename="access_admin"))
+
+        self.user.is_superuser = False
+        self.user.groups.add(test_group)
+        self.user.save()
+
+        parent_page, denied_page = SimplePage.objects.filter(numchild=0)[:2]
+        for page in [parent_page, denied_page]:
+            GroupPagePermission.objects.create(
+                group=test_group,
+                page=page,
+                permission_type="add",
+            )
+        denied_page.title += " [DENY add]"
+        denied_page.save(update_fields=["title"])
+
+        with mock.patch.dict(
+            policy_registry.values_by_class,
+            {AbstractPage: RestrictedPagePermissionPolicy()},
+        ):
+            response = self.client.get(self.view_url)
+
         self.assertRedirects(
             response,
             reverse(

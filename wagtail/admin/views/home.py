@@ -238,18 +238,24 @@ class LockedPagesPanel(Component):
     def get_context_data(self, parent_context):
         request = parent_context["request"]
         context = super().get_context_data(parent_context)
-        permissions_policy = policy_registry.get_by_type(Page)
+        locked_pages = (
+            Page.objects.filter(
+                locked=True,
+                locked_by=request.user,
+            )
+            .order_by("-locked_at", "-latest_revision_created_at", "-pk")
+            .specific(defer=True)
+        )
         context.update(
             {
-                "locked_pages": Page.objects.filter(
-                    locked=True,
-                    locked_by=request.user,
-                )
-                .order_by("-locked_at", "-latest_revision_created_at", "-pk")
-                .specific(defer=True),
-                "can_remove_locks": permissions_policy.user_has_permission(
-                    request.user, "unlock"
-                ),
+                "locked_pages": locked_pages,
+                "unlockable_page_ids": {
+                    page.pk
+                    for page in locked_pages
+                    if policy_registry.get(page).user_has_permission_for_instance(
+                        request.user, "unlock", page
+                    )
+                },
                 "request": request,
                 "csrf_token": parent_context["csrf_token"],
             }

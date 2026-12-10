@@ -44,7 +44,7 @@
                             <ul class="actions">
                                 <li>
                                     {% dropdown toggle_icon="dots-horizontal" toggle_aria_label=_("Actions") %}
-                                        {% if can_remove_locks %}
+                                        {% if page.pk in unlockable_page_ids %}
                                             <button
                                                 data-controller="w-action"
                                                 data-action="w-action#post"

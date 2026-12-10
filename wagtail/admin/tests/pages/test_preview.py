@@ -2,7 +2,7 @@ import datetime
 import json
 from functools import wraps
 
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -11,7 +11,7 @@ from freezegun import freeze_time
 
 from wagtail.admin.models import FormState
 from wagtail.admin.staticfiles import versioned_static
-from wagtail.models import Site
+from wagtail.models import GroupApprovalTask, Site, Workflow, WorkflowTask
 from wagtail.test.testapp.models import (
     CustomPreviewSizesPage,
     EventCategory,
@@ -683,6 +683,34 @@ class TestPreview(PageFixturesMixin, WagtailTestUtils, TestCase):
         response = self.client.get(preview_url)
         self.assertEqual(response.status_code, 302)
         self.assertRedirects(response, reverse("wagtailadmin_home"))
+
+    def test_preview_on_edit_as_workflow_reviewer(self):
+        self.user.is_superuser = False
+        self.user.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="wagtailadmin", codename="access_admin"
+            )
+        )
+        self.user.save()
+        reviewers = Group.objects.create(name="Reviewers")
+        self.user.groups.add(reviewers)
+        task = GroupApprovalTask.objects.create(name="Review")
+        task.groups.add(reviewers)
+        workflow = Workflow.objects.create(name="Review workflow")
+        WorkflowTask.objects.create(workflow=workflow, task=task, sort_order=1)
+        page = self.event_page.specific
+        page.save_revision()
+        workflow.start(page, self.user)
+
+        preview_url = reverse(
+            "wagtailadmin_pages:preview_on_edit", args=(self.event_page.id,)
+        )
+        response = self.client.post(preview_url, self.post_data)
+        self.assertEqual(response.status_code, 200)
+        self.assertJSONEqual(
+            response.content.decode(),
+            {"is_valid": True, "is_available": True},
+        )
 
     @override_settings(SESSION_ENGINE="django.contrib.sessions.backends.signed_cookies")
     def test_big_preview_with_signed_cookies(self):
