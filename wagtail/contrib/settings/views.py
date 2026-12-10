@@ -1,4 +1,5 @@
 from functools import lru_cache
+from itertools import chain
 
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
@@ -51,21 +52,52 @@ def get_setting_edit_handler(model):
     return edit_handler.bind_to_model(model)
 
 
+def get_site_setting_or_unsaved(model, site):
+    """
+    Get the setting instance for the site without creating it, so that
+    permissions can be checked against it before it is created.
+    """
+    return model.base_queryset().filter(site=site).first() or model(site=site)
+
+
+def get_site_setting_for_user(model, site, user):
+    """
+    Get or create the setting instance for the site, checking that the user
+    can change it before creating it.
+    """
+    setting = get_site_setting_or_unsaved(model, site)
+    if setting.pk is None:
+        if not policy_registry.get_by_type(model).user_has_permission_for_instance(
+            user, "change", setting
+        ):
+            raise PermissionDenied
+        setting = model.for_site(site)
+    return setting
+
+
 def redirect_to_relevant_instance(request, app_name, model_name):
     model = get_model_from_url_params(app_name, model_name)
 
     if issubclass(model, BaseSiteSetting):
         # Redirect the user to the edit page for the current site
         # (or the current request does not correspond to a site, the first site in the list)
-        site = Site.find_for_request(request)
         permission_policy = policy_registry.get_by_type(model)
-        if not site or not permission_policy.user_has_permission_for_instance(
-            request.user, "change", site
-        ):
-            # Select the first site they can edit
-            site = permission_policy.sites_user_has_permission_for(
-                request.user, "change"
-            ).first()
+        current_site = Site.find_for_request(request)
+        candidate_sites = chain(
+            [current_site] if current_site else [],
+            permission_policy.sites_user_has_permission_for(request.user, "change"),
+        )
+        # Select the first site they can edit
+        site = next(
+            (
+                site
+                for site in candidate_sites
+                if permission_policy.user_has_permission_for_instance(
+                    request.user, "change", get_site_setting_or_unsaved(model, site)
+                )
+            ),
+            None,
+        )
 
         if not site:
             if Site.objects.exists():
@@ -89,6 +121,10 @@ def redirect_to_relevant_instance(request, app_name, model_name):
         )
 
     elif issubclass(model, BaseGenericSetting):
+        if not policy_registry.get_by_type(model).user_has_permission(
+            request.user, "change"
+        ):
+            raise PermissionDenied
         return redirect(
             "wagtailsettings:edit",
             app_name,
@@ -126,13 +162,7 @@ class EditView(generic.EditView):
         self.site = None
         if issubclass(self.model, BaseSiteSetting):
             self.site = get_object_or_404(Site, pk=self.pk)
-
-            if not self.permission_policy.user_has_permission_for_instance(
-                self.request.user, "change", self.site
-            ):
-                raise PermissionDenied
-
-            return self.model.for_site(self.site)
+            return get_site_setting_for_user(self.model, self.site, self.request.user)
         else:
             return get_object_or_404(self.model, pk=self.pk)
 
@@ -211,14 +241,8 @@ class PreviewOnEdit(preview.PreviewOnEdit):
         self.site = None
         if issubclass(self.model, BaseSiteSetting):
             self.site = get_object_or_404(Site, pk=self.pk)
-            obj = self.model.for_site(self.site)
-        else:
-            obj = get_object_or_404(self.model, pk=self.pk)
-
-        if not self.user_has_permission_for_instance(self.permission_required, obj):
-            raise PermissionDenied
-
-        return obj
+            return get_site_setting_for_user(self.model, self.site, self.request.user)
+        return get_object_or_404(self.model, pk=self.pk)
 
     def get_extra_request_attrs(self):
         attrs = super().get_extra_request_attrs()

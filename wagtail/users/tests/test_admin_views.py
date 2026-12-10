@@ -30,9 +30,11 @@ from wagtail.models import (
     GroupPagePermission,
     LockableMixin,
 )
+from wagtail.permissions import policy_registry
 from wagtail.test.customuser.forms import CustomUserCreationForm, CustomUserEditForm
 from wagtail.test.customuser.viewsets import CustomUserViewSet
 from wagtail.test.testapp.models import VariousOnDeleteModel
+from wagtail.test.testapp.wagtail_hooks import RestrictedInstancePermissionPolicy
 from wagtail.test.utils import Page, WagtailTestUtils
 from wagtail.test.utils.template_tests import AdminTemplateTestUtils
 from wagtail.users.forms import GroupForm
@@ -3073,3 +3075,106 @@ class TestAdminPermissions(WagtailTestUtils, TestCase):
             set(registered_user_permissions.values_list("codename", flat=True)),
             {f"add_{model_name}", f"change_{model_name}", f"delete_{model_name}"},
         )
+
+
+class UserPermissionPolicy(RestrictedInstancePermissionPolicy):
+    field_name = "first_name"
+
+
+class TestUserInstancePermissions(WagtailTestUtils, TestCase):
+    def setUp(self):
+        self.login()
+        self.allowed = self.create_user("allowed", first_name="Allowed")
+        patcher = unittest.mock.patch.dict(
+            policy_registry.values_by_class, {User: UserPermissionPolicy(User)}
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def bulk_action_url(self, action, *ids):
+        return (
+            reverse(
+                "wagtail_bulk_action",
+                args=(User._meta.app_label, User._meta.model_name, action),
+            )
+            + "?"
+            + "&".join(f"id={pk}" for pk in ids)
+        )
+
+    def test_index_hides_restricted_users(self):
+        restricted = self.create_user("restricted", first_name="[RESTRICTED]")
+
+        response = self.client.get(reverse("wagtailusers_users:index"))
+
+        self.assertEqual(response.status_code, 200)
+        users = response.context["object_list"]
+        self.assertIn(self.allowed, users)
+        self.assertNotIn(restricted, users)
+
+    def test_edit_view_delete_button(self):
+        denied = self.create_user("denied", first_name="[DENY delete]")
+
+        response = self.client.get(
+            reverse("wagtailusers_users:edit", args=(quote(self.allowed.pk),))
+        )
+        self.assertContains(
+            response,
+            reverse("wagtailusers_users:delete", args=(quote(self.allowed.pk),)),
+        )
+
+        response = self.client.get(
+            reverse("wagtailusers_users:edit", args=(quote(denied.pk),))
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(
+            response, reverse("wagtailusers_users:delete", args=(quote(denied.pk),))
+        )
+
+    def test_bulk_delete(self):
+        denied = self.create_user("denied", first_name="[DENY delete]")
+
+        response = self.client.post(
+            self.bulk_action_url("delete", self.allowed.pk, denied.pk)
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(User.objects.filter(pk=self.allowed.pk).exists())
+        self.assertTrue(User.objects.filter(pk=denied.pk).exists())
+
+    def test_bulk_assign_role(self):
+        denied = self.create_user("denied", first_name="[DENY change]")
+        group = Group.objects.create(name="group")
+
+        response = self.client.post(
+            self.bulk_action_url("assign_role", self.allowed.pk, denied.pk),
+            {"role": group.pk},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(self.allowed.groups.filter(pk=group.pk).exists())
+        self.assertFalse(denied.groups.filter(pk=group.pk).exists())
+
+    def test_bulk_set_active_state(self):
+        denied = self.create_user("denied", first_name="[DENY change]")
+
+        response = self.client.post(
+            self.bulk_action_url("set_active_state", self.allowed.pk, denied.pk),
+            {"mark_as_active": False},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.allowed.refresh_from_db()
+        denied.refresh_from_db()
+        self.assertIs(self.allowed.is_active, False)
+        self.assertIs(denied.is_active, True)
+
+    def test_bulk_select_all_excludes_restricted_users(self):
+        restricted = self.create_user("restricted", first_name="[RESTRICTED]")
+
+        response = self.client.get(self.bulk_action_url("set_active_state", "all"))
+
+        self.assertEqual(response.status_code, 200)
+        listed = {item["item"] for item in response.context["items"]}
+        listed |= set(response.context["items_with_no_access"])
+        self.assertIn(self.allowed, listed)
+        self.assertNotIn(restricted, listed)

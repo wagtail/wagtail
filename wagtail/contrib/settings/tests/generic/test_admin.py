@@ -271,6 +271,20 @@ class TestGenericSettingCreateView(BaseTestGenericSettingView):
         self.assertEqual(TestGenericSetting.load().email, "email@example.com")
 
 
+class TestGenericSettingRedirectWithoutPermission(WagtailTestUtils, TestCase):
+    def test_setting_not_created(self):
+        user = self.create_user(username="test", password="password")
+        user.user_permissions.add(Permission.objects.get(codename="access_admin"))
+        self.login(username="test", password="password")
+
+        response = self.client.get(
+            reverse("wagtailsettings:edit", args=("tests", "testgenericsetting"))
+        )
+
+        self.assertRedirects(response, reverse("wagtailadmin_home"))
+        self.assertFalse(TestGenericSetting.objects.exists())
+
+
 class TestGenericSettingEditView(BaseTestGenericSettingView):
     def setUp(self):
         self.test_setting = TestGenericSetting()

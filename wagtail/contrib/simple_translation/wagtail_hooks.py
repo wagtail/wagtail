@@ -9,6 +9,7 @@ from wagtail import hooks
 from wagtail.admin import widgets as wagtailadmin_widgets
 from wagtail.admin.ui.menus import MenuItem
 from wagtail.models import Locale, TranslatableMixin
+from wagtail.permissions import policy_registry
 
 from .views import SubmitPageTranslationView, SubmitSnippetTranslationView
 
@@ -50,7 +51,11 @@ def register_submit_translation_permission():
 
 @hooks.register("register_page_listing_more_buttons")
 def page_listing_more_buttons(page, user, next_url=None):
-    if user.has_perm("simple_translation.submit_translation") and not page.is_root():
+    if (
+        user.has_perm("simple_translation.submit_translation")
+        and not page.is_root()
+        and page.permissions_for_user(user).can_edit()
+    ):
         if hasattr(page, "_has_untranslated_locale"):
             # `_has_untranslated_locale` may be populated by `annotate_has_untranslated_locale`
             # on querysets as a performance optimisation
@@ -73,7 +78,11 @@ def page_listing_more_buttons(page, user, next_url=None):
 
 @hooks.register("register_page_header_buttons")
 def page_header_buttons(page, user, view_name, next_url=None):
-    if not page.is_root() and user.has_perm("simple_translation.submit_translation"):
+    if (
+        not page.is_root()
+        and user.has_perm("simple_translation.submit_translation")
+        and page.permissions_for_user(user).can_edit()
+    ):
         # If there's at least one locale that we haven't translated into yet,
         # show "Translate this page" button
         has_locale_to_translate_to = Locale.objects.exclude(
@@ -100,8 +109,12 @@ def page_header_buttons(page, user, view_name, next_url=None):
 def register_snippet_listing_buttons(snippet, user, next_url=None):
     model = type(snippet)
 
-    if issubclass(model, TranslatableMixin) and user.has_perm(
-        "simple_translation.submit_translation"
+    if (
+        issubclass(model, TranslatableMixin)
+        and user.has_perm("simple_translation.submit_translation")
+        and policy_registry.get(snippet).user_has_permission_for_instance(
+            user, "change", snippet
+        )
     ):
         # If there's at least one locale that we haven't translated into yet, show "Translate" button
         has_locale_to_translate_to = Locale.objects.exclude(

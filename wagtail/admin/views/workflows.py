@@ -308,13 +308,13 @@ class Edit(EditView):
         context["has_workflow_enabled_models"] = bool(get_workflow_enabled_models())
         context["content_type_form"] = self.get_content_type_form()
         context["can_disable"] = (
-            self.permission_policy is None
-            or self.permission_policy.user_has_permission(self.request.user, "delete")
-        ) and self.object.active
+            self.user_has_permission_for_instance("delete", self.object)
+            and self.object.active
+        )
         context["can_enable"] = (
-            self.permission_policy is None
-            or self.permission_policy.user_has_permission(self.request.user, "add")
-        ) and not self.object.active
+            self.user_has_permission_for_instance("add", self.object)
+            and not self.object.active
+        )
         context["media"] = bound_panel.media + form.media
 
         # Only add the pages_formset if the workflow is active
@@ -483,8 +483,8 @@ def enable_workflow(request, pk):
     workflow = get_object_or_404(Workflow, id=pk)
 
     # Check permissions
-    if not policy_registry.get_by_type(Workflow).user_has_permission(
-        request.user, "add"
+    if not policy_registry.get_by_type(Workflow).user_has_permission_for_instance(
+        request.user, "add", workflow
     ):
         raise PermissionDenied
 
@@ -515,16 +515,22 @@ def remove_workflow(request, page_pk, workflow_pk=None):
     page = get_object_or_404(Page, id=page_pk)
 
     # Check permissions
-    if not policy_registry.get_by_type(Workflow).user_has_permission(
-        request.user, "change"
-    ):
+    policy = policy_registry.get_by_type(Workflow)
+    workflow_page = getattr(page, "workflowpage", None)
+    if workflow_page is None:
+        has_permission = policy.user_has_permission(request.user, "change")
+    else:
+        has_permission = policy.user_has_permission_for_instance(
+            request.user, "change", workflow_page.workflow
+        )
+    if not has_permission:
         raise PermissionDenied
 
-    if hasattr(page, "workflowpage"):
+    if workflow_page is not None:
         # If workflow_pk is set, this will only remove the workflow if it its pk matches - this prevents accidental
         # removal of the wrong workflow via a workflow edit page if the page listing is out of date
-        if not workflow_pk or workflow_pk == page.workflowpage.workflow.pk:
-            page.workflowpage.delete()
+        if not workflow_pk or workflow_pk == workflow_page.workflow_id:
+            workflow_page.delete()
             messages.success(
                 request,
                 _("Workflow removed from Page '%(page_title)s'.")
@@ -758,13 +764,13 @@ class EditTask(EditView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["can_disable"] = (
-            self.permission_policy is None
-            or self.permission_policy.user_has_permission(self.request.user, "delete")
-        ) and self.object.active
+            self.user_has_permission_for_instance("delete", self.object)
+            and self.object.active
+        )
         context["can_enable"] = (
-            self.permission_policy is None
-            or self.permission_policy.user_has_permission(self.request.user, "add")
-        ) and not self.object.active
+            self.user_has_permission_for_instance("add", self.object)
+            and not self.object.active
+        )
 
         # TODO: add warning msg when there are pages/snippets currently on this task in a workflow, add interaction like resetting task state when saved
         return context
@@ -814,7 +820,9 @@ def enable_task(request, pk):
     task = get_object_or_404(Task, id=pk)
 
     # Check permissions
-    if not policy_registry.get_by_type(Task).user_has_permission(request.user, "add"):
+    if not policy_registry.get_by_type(Task).user_has_permission_for_instance(
+        request.user, "add", task
+    ):
         raise PermissionDenied
 
     # Set workflow to active if inactive

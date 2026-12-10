@@ -42,6 +42,7 @@ from wagtail.models import (
     WorkflowState,
     WorkflowTask,
 )
+from wagtail.permissions import policy_registry
 from wagtail.signals import page_published, published
 from wagtail.test.testapp.models import (
     CustomLockTask,
@@ -53,6 +54,7 @@ from wagtail.test.testapp.models import (
     SimpleTask,
     UserApprovalTask,
 )
+from wagtail.test.testapp.wagtail_hooks import RestrictedInstancePermissionPolicy
 from wagtail.test.utils import Page, PageFixturesMixin, WagtailTestUtils
 from wagtail.test.utils.template_tests import AdminTemplateTestUtils
 from wagtail.users.models import UserProfile
@@ -5112,3 +5114,132 @@ class TestCustomWorkflowLockOnTaskWithSnippets(
     BaseSnippetWorkflowTests,
 ):
     pass
+
+
+class NameRestrictedPermissionPolicy(RestrictedInstancePermissionPolicy):
+    field_name = "name"
+
+
+class TestInstancePermissions(WagtailTestUtils, TestCase):
+    def setUp(self):
+        delete_existing_workflows()
+        self.login()
+        self.workflow = Workflow.objects.create(name="workflow")
+        self.task = GroupApprovalTask.objects.create(name="task")
+        self.page = Page.objects.get(depth=2)
+        WorkflowPage.objects.create(workflow=self.workflow, page=self.page)
+
+        patcher = mock.patch.dict(
+            policy_registry.values_by_class,
+            {
+                Workflow: NameRestrictedPermissionPolicy(Workflow),
+                Task: NameRestrictedPermissionPolicy(Task),
+            },
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def restrict(self, obj, marker):
+        obj.name = f"{obj.name} {marker}"
+        obj.save(update_fields=["name"])
+
+    def test_workflow_disable_button(self):
+        edit_url = reverse("wagtailadmin_workflows:edit", args=[self.workflow.pk])
+        disable_url = reverse("wagtailadmin_workflows:disable", args=[self.workflow.pk])
+
+        response = self.client.get(edit_url)
+        self.assertContains(response, disable_url)
+
+        self.restrict(self.workflow, "[DENY delete]")
+        response = self.client.get(edit_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, disable_url)
+
+    def test_workflow_enable_button(self):
+        self.workflow.active = False
+        self.workflow.save(update_fields=["active"])
+        edit_url = reverse("wagtailadmin_workflows:edit", args=[self.workflow.pk])
+        enable_url = reverse("wagtailadmin_workflows:enable", args=[self.workflow.pk])
+
+        response = self.client.get(edit_url)
+        self.assertContains(response, enable_url)
+
+        self.restrict(self.workflow, "[DENY add]")
+        response = self.client.get(edit_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, enable_url)
+
+    def test_enable_workflow(self):
+        self.workflow.active = False
+        self.workflow.save(update_fields=["active"])
+        self.restrict(self.workflow, "[DENY add]")
+
+        response = self.client.post(
+            reverse("wagtailadmin_workflows:enable", args=[self.workflow.pk])
+        )
+
+        self.assertRedirects(response, reverse("wagtailadmin_home"))
+        self.workflow.refresh_from_db()
+        self.assertIs(self.workflow.active, False)
+
+    def test_remove_workflow(self):
+        self.restrict(self.workflow, "[DENY change]")
+
+        response = self.client.post(
+            reverse(
+                "wagtailadmin_workflows:remove", args=[self.page.pk, self.workflow.pk]
+            )
+        )
+
+        self.assertRedirects(response, reverse("wagtailadmin_home"))
+        self.assertTrue(WorkflowPage.objects.filter(page=self.page).exists())
+
+    def test_workflow_usage(self):
+        self.restrict(self.workflow, "[RESTRICTED]")
+
+        response = self.client.get(
+            reverse("wagtailadmin_workflows:usage", args=[self.workflow.pk])
+        )
+
+        self.assertRedirects(response, reverse("wagtailadmin_home"))
+
+    def test_task_disable_button(self):
+        edit_url = reverse("wagtailadmin_workflows:edit_task", args=[self.task.pk])
+        disable_url = reverse(
+            "wagtailadmin_workflows:disable_task", args=[self.task.pk]
+        )
+
+        response = self.client.get(edit_url)
+        self.assertContains(response, disable_url)
+
+        self.restrict(self.task, "[DENY delete]")
+        response = self.client.get(edit_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, disable_url)
+
+    def test_task_enable_button(self):
+        self.task.active = False
+        self.task.save(update_fields=["active"])
+        edit_url = reverse("wagtailadmin_workflows:edit_task", args=[self.task.pk])
+        enable_url = reverse("wagtailadmin_workflows:enable_task", args=[self.task.pk])
+
+        response = self.client.get(edit_url)
+        self.assertContains(response, enable_url)
+
+        self.restrict(self.task, "[DENY add]")
+        response = self.client.get(edit_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, enable_url)
+
+    def test_enable_task(self):
+        self.task.active = False
+        self.task.save(update_fields=["active"])
+        self.restrict(self.task, "[DENY add]")
+
+        response = self.client.post(
+            reverse("wagtailadmin_workflows:enable_task", args=[self.task.pk])
+        )
+
+        self.assertRedirects(response, reverse("wagtailadmin_home"))
+        self.task.refresh_from_db()
+        self.assertIs(self.task.active, False)

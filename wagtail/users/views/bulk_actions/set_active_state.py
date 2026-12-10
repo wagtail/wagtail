@@ -3,7 +3,6 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
 from wagtail.users.views.bulk_actions.user_bulk_action import UserBulkAction
-from wagtail.users.views.users import change_user_perm
 
 
 class ActivityForm(forms.Form):
@@ -24,7 +23,7 @@ class SetActiveStateBulkAction(UserBulkAction):
     form_class = ActivityForm
 
     def check_perm(self, obj):
-        return self.request.user.has_perm(change_user_perm)
+        return self.user_has_permission_for_instance("change", obj)
 
     def get_execution_context(self):
         return {

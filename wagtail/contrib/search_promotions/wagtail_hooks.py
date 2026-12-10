@@ -9,7 +9,7 @@ from wagtail.admin.admin_url_finder import (
 )
 from wagtail.admin.menu import AdminOnlyMenuItem, MenuItem
 from wagtail.contrib.search_promotions import admin_urls
-from wagtail.permissions import register_permission_policy
+from wagtail.permissions import policy_registry, register_permission_policy
 
 from .models import SearchPromotion
 
@@ -25,10 +25,8 @@ def register_admin_urls():
 
 class SearchPicksMenuItem(MenuItem):
     def is_shown(self, request):
-        return (
-            request.user.has_perm("wagtailsearchpromotions.add_searchpromotion")
-            or request.user.has_perm("wagtailsearchpromotions.change_searchpromotion")
-            or request.user.has_perm("wagtailsearchpromotions.delete_searchpromotion")
+        return policy_registry.get_by_type(SearchPromotion).user_has_any_permission(
+            request.user, ["add", "change", "delete"]
         )
 
 

@@ -9,6 +9,7 @@ from wagtail.actions.move_page import MovePageAction
 from wagtail.admin import widgets as wagtailadmin_widgets
 from wagtail.admin.ui.menus import MenuItem
 from wagtail.contrib.simple_translation.wagtail_hooks import (
+    page_header_buttons,
     page_listing_more_buttons,
     register_submit_translation_permission,
 )
@@ -92,14 +93,24 @@ class TestWagtailHooksButtons(Utils):
 
         # New user, to prevent permission cache.
         user.user_permissions.add(perm)
+
+        # Cannot edit the page, no button
+        assert list(page_listing_more_buttons(self.en_blog_post, user)) == []
+        assert list(page_header_buttons(self.en_blog_post, user, "edit")) == []
+
         group = Group.objects.get(name="Editors")
         user.groups.add(group)
+        user = get_user_model().objects.get(pk=user.pk)
         assert list(page_listing_more_buttons(home_page, user)) == []
 
         # Page does not have translations yet... button!
         blog_page = self.en_blog_post
         assert isinstance(
             list(page_listing_more_buttons(blog_page, user))[0],
+            wagtailadmin_widgets.Button,
+        )
+        assert isinstance(
+            list(page_header_buttons(blog_page, user, "edit"))[0],
             wagtailadmin_widgets.Button,
         )
 
@@ -116,9 +127,19 @@ class TestWagtailHooksButtons(Utils):
             buttons.extend(hook(snippet, user))
         self.assertEqual(len(buttons), 0)
 
-        # Test the button is created for a user with permission
+        # Test the button is not created for a user who cannot edit the snippet
         perm = Permission.objects.get(codename="submit_translation")
         user.user_permissions.add(perm)
+        user = get_user_model().objects.get(pk=user.pk)
+        buttons = []
+        for hook in hooks.get_hooks("register_snippet_listing_buttons"):
+            buttons.extend(hook(snippet, user))
+        self.assertEqual(len(buttons), 0)
+
+        # Test the button is created for a user with permission
+        user.user_permissions.add(
+            Permission.objects.get(codename="change_translatablesnippet")
+        )
         user = get_user_model().objects.get(pk=user.pk)
         buttons = []
         for hook in hooks.get_hooks("register_snippet_listing_buttons"):

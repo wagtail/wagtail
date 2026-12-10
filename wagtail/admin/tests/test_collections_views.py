@@ -1,4 +1,5 @@
 import json
+from unittest import mock
 
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
@@ -12,6 +13,8 @@ from wagtail.models import (
     CollectionViewRestriction,
     GroupCollectionPermission,
 )
+from wagtail.permission_policies import ModelPermissionPolicy
+from wagtail.permissions import policy_registry
 from wagtail.test.utils import WagtailTestUtils
 from wagtail.test.utils.template_tests import AdminTemplateTestUtils
 
@@ -580,6 +583,19 @@ class TestEditCollection(CollectionInstanceTestUtils, WagtailTestUtils, TestCase
         )
         response = self.get(collection_id=self.marketing_sub_collection.id)
         self.assertContains(response, delete_url)
+
+    def test_custom_policy_without_collection_permissions(self):
+        self.marketing_group.permissions.add(
+            self.add_permission, self.change_permission
+        )
+        with mock.patch.dict(
+            policy_registry.values_by_class,
+            {Collection: ModelPermissionPolicy(Collection)},
+        ):
+            response = self.get(collection_id=self.marketing_collection.id)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("parent", response.context["form"].fields)
 
 
 class TestDeleteCollectionAsSuperuser(
