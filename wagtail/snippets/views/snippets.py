@@ -933,7 +933,9 @@ class SnippetViewSet(ModelViewSet):
         """
         Returns a QuerySet of all model instances to be shown on the index view.
         If ``None`` is returned (the default), the logic in
-        ``index_view.get_base_queryset()`` will be used instead.
+        ``index_view.get_base_queryset()`` will be used instead, which filters
+        the instances using the permission policy. If you return a QuerySet,
+        it is used as given, so filter it by permission yourself.
         """
         return None
 
