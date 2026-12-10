@@ -36,6 +36,7 @@ from wagtail.test.testapp.models import (
     ModeratedModel,
     RevisableChildModel,
     RevisableModel,
+    SearchTestModel,
     SnippetChooserModel,
     VariousOnDeleteModel,
 )
@@ -289,16 +290,47 @@ class FullFeaturedSnippetFilterSet(WagtailFilterSet):
         fields = ["country_code", "some_date"]
 
 
-class FullFeaturedPermissionPolicy(ModelPermissionPolicy):
+class RestrictedInstancePermissionPolicy(ModelPermissionPolicy):
+    field_name = "text"
+
+    def user_has_permission_for_instance(self, user, action, instance):
+        value = getattr(instance, self.field_name)
+        if "[RESTRICTED]" in value or f"[DENY {action}]" in value:
+            return False
+        if "[READONLY]" in value and action != "view":
+            return False
+        return super().user_has_permission_for_instance(user, action, instance)
+
+    def instances_user_has_any_permission_for(self, user, actions):
+        lookup = f"{self.field_name}__contains"
+        instances = (
+            super()
+            .instances_user_has_any_permission_for(user, actions)
+            .exclude(**{lookup: "[RESTRICTED]"})
+        )
+        if "view" not in actions:
+            instances = instances.exclude(**{lookup: "[READONLY]"})
+        if len(actions) == 1:
+            [action] = actions
+            instances = instances.exclude(**{lookup: f"[DENY {action}]"})
+        return instances
+
+
+class FullFeaturedPermissionPolicy(RestrictedInstancePermissionPolicy):
     def user_has_permission(self, user, action):
         if not user.is_anonymous and "[FORBIDDEN]" in user.get_full_name():
             return False
         return super().user_has_permission(user, action)
 
-    def user_has_permission_for_instance(self, user, action, instance):
-        if "[RESTRICTED]" in instance.text:
-            return False
-        return super().user_has_permission_for_instance(user, action, instance)
+
+class SearchTestModelPermissionPolicy(RestrictedInstancePermissionPolicy):
+    field_name = "title"
+
+
+register_permission_policy(
+    SearchTestModel,
+    SearchTestModelPermissionPolicy(SearchTestModel),
+)
 
 
 class FullFeaturedSnippetChooserViewSet(SnippetChooserViewSet):
@@ -356,7 +388,9 @@ class FullFeaturedSnippetViewSet(SnippetViewSet):
         return "tests/snippet_history.html"
 
     def get_queryset(self, request):
-        return self.model._default_manager.all().exclude(text__contains="[HIDDEN]")
+        return self.permission_policy.instances_user_has_any_permission_for(
+            request.user, ["add", "change", "delete", "view"]
+        ).exclude(text__contains="[HIDDEN]")
 
 
 class RevisableModelViewSet(SnippetViewSet):

@@ -3,12 +3,13 @@ from abc import ABC, abstractmethod
 from django import forms
 from django.db import transaction
 from django.shortcuts import get_list_or_404, redirect
-from django.utils.functional import classproperty
+from django.utils.functional import cached_property, classproperty
 from django.views.generic import FormView
 
 from wagtail import hooks
 from wagtail.admin import messages
 from wagtail.admin.utils import get_valid_next_url_from_request
+from wagtail.permissions import policy_registry
 
 
 class BulkAction(ABC, FormView):
@@ -54,6 +55,10 @@ class BulkAction(ABC, FormView):
     def models(cls):
         return []
 
+    @cached_property
+    def permission_policy(self):
+        return policy_registry.get_by_type(self.model)
+
     @classmethod
     def get_queryset(cls, model, object_ids):
         return get_list_or_404(model, pk__in=object_ids)
@@ -93,7 +98,9 @@ class BulkAction(ABC, FormView):
                 return result
 
     def get_all_objects_in_listing_query(self, parent_id):
-        return self.model.objects.all().values_list("pk", flat=True)
+        return self.permission_policy.instances_user_has_any_permission_for(
+            self.request.user, ["add", "change", "delete", "view"]
+        ).values_list("pk", flat=True)
 
     def get_actionable_objects(self):
         objects = []
