@@ -96,20 +96,49 @@ class TestChooserBrowse(WagtailTestUtils, TestCase):
     def test_as_editor_with_multiple_choose_permissions(self):
         user = self.create_user("editor", password="password")
         editor_group = Group.objects.get(name="Editors")
-
-        self.other_child_page = SimplePage(title="foobarbaz 2", content="hello")
-        self.root_page.add_child(instance=self.other_child_page)
-
-        # Give editor group choose permission for both child pages
         page_choose_permission = Permission.objects.get(
             codename=Page.PERMISSION_CODENAMES.CHOOSE
         )
         editor_group.page_permissions.filter(permission=page_choose_permission).delete()
+
+        # Give editor group choose permission for child_page
         editor_group.page_permissions.create(
             permission=page_choose_permission, page=self.child_page
         )
+        # Give child_page a child; it should now be both choosable and descendable
+        choosable_grandchild_page = SimplePage(
+            title="choosable grandchild", content="hello"
+        )
+        self.child_page.add_child(instance=choosable_grandchild_page)
+
+        # Create another child page under the root page, with choose permission.
+        # This one has no children, so is not descendable
+        other_choosable_child = SimplePage(
+            title="other choosable child", content="hello"
+        )
+        self.root_page.add_child(instance=other_choosable_child)
         editor_group.page_permissions.create(
-            permission=page_choose_permission, page=self.other_child_page
+            permission=page_choose_permission, page=other_choosable_child
+        )
+
+        # Create a child with no choose permission; it should not be descendable, even though it has a child
+        unchoosable_child_page = SimplePage(title="unchoosable", content="hello")
+        self.root_page.add_child(instance=unchoosable_child_page)
+        unchoosable_grandchild_page = SimplePage(
+            title="unchoosable grandchild", content="hello"
+        )
+        unchoosable_child_page.add_child(instance=unchoosable_grandchild_page)
+
+        # Create a child with choose permission on its grandchild; it should be descendable
+        # but not choosable itself
+        descendable_child_page = SimplePage(title="descendable", content="hello")
+        self.root_page.add_child(instance=descendable_child_page)
+        descendable_grandchild_page = SimplePage(
+            title="descendable grandchild", content="hello"
+        )
+        descendable_child_page.add_child(instance=descendable_grandchild_page)
+        editor_group.page_permissions.create(
+            permission=page_choose_permission, page=descendable_grandchild_page
         )
 
         user.groups.add(editor_group)
@@ -121,11 +150,30 @@ class TestChooserBrowse(WagtailTestUtils, TestCase):
 
         # Chooser opens at closest common ancestor page
         soup = self.get_modal_workflow_soup(response)
-        title_cell = soup.select_one("tr.parent-page .title-wrapper")
-        self.assertIsNone(
-            title_cell.select_one("a")
-        )  # The parent page should not be choosable
-        self.assertEqual(title_cell.text.strip(), "Welcome to your new Wagtail site!")
+        chooser_rows = soup.select("table.chooser > tbody > tr")
+
+        expected_rows = [
+            # title, is choosable, is descendable
+            ("Welcome to your new Wagtail site!", False, False),
+            ("foobarbaz (simple page)", True, True),
+            ("other choosable child (simple page)", True, False),
+            ("unchoosable (simple page)", False, False),
+            ("descendable (simple page)", False, True),
+        ]
+
+        for i, (title, is_choosable, is_descendable) in enumerate(expected_rows):
+            with self.subTest(row=i, title=title):
+                row = chooser_rows[i]
+                title_cell = row.select_one(".title-wrapper")
+                if is_choosable:
+                    self.assertIsNotNone(title_cell.select_one("a.choose-page"))
+                else:
+                    self.assertIsNone(title_cell.select_one("a.choose-page"))
+                self.assertEqual(title_cell.text.strip(), title)
+                if is_descendable:
+                    self.assertIsNotNone(row.select_one("a.navigate-pages"))
+                else:
+                    self.assertIsNone(row.select_one("a.navigate-pages"))
 
     def test_as_editor_with_no_choose_permissions(self):
         user = self.create_user("editor", password="password")

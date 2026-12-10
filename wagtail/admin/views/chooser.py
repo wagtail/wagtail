@@ -275,15 +275,15 @@ class BrowseView(View):
             },
         )
 
+        navigable_pages = self.permission_policy.chooser_navigable_instances(
+            request.user
+        )
+
         # Find parent page
         self.parent_page = None
         if parent_page_id:
             try:
-                self.parent_page = self.permission_policy.chooser_navigable_instances(
-                    request.user
-                ).get(
-                    id=parent_page_id,
-                )
+                self.parent_page = navigable_pages.get(id=parent_page_id)
             except Page.DoesNotExist:
                 # The specified parent page does not exist or is not navigable. This can happen legitimately
                 # if the user is updating a chooser previously set by a user with choose permission
@@ -301,9 +301,6 @@ class BrowseView(View):
                 # Find the highest common ancestor for the specific classes passed in
                 # In many cases, such as selecting an EventPage under an EventIndex,
                 # this will help the administrator find their page quicker.
-                navigable_pages = self.permission_policy.chooser_navigable_instances(
-                    request.user
-                )
                 all_desired_pages = navigable_pages.type(*self.desired_classes)
                 self.parent_page = all_desired_pages.first_common_ancestor()
 
@@ -377,9 +374,6 @@ class BrowseView(View):
                 selected_locale = self.parent_page.locale
                 new_params.pop("locale", None)
                 # and get the locales based on its available translations
-                navigable_pages = self.permission_policy.chooser_navigable_instances(
-                    request.user
-                )
                 locales_and_parent_pages = {
                     item["locale"]: item["pk"]
                     for item in navigable_pages.translation_of(self.parent_page).values(
@@ -415,6 +409,13 @@ class BrowseView(View):
             raise Http404 from e
 
         # Annotate each page with can_choose/can_descend flags
+        descendable_page_ids = set(
+            navigable_pages.filter(
+                id__in=[page.id for page in pages],
+                numchild__gt=0,
+            ).values_list("id", flat=True)
+        )
+
         for page in pages:
             page.can_choose = can_choose_page(
                 page,
@@ -425,7 +426,7 @@ class BrowseView(View):
                 target_pages=target_pages,
                 match_subclass=match_subclass,
             )
-            page.can_descend = page.get_children_count()
+            page.can_descend = page.id in descendable_page_ids
             page.is_parent_page = False
 
         table = PageChooserTable(
