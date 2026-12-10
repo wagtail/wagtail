@@ -3,6 +3,7 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
+from django.utils.functional import cached_property
 from django.utils.translation import gettext as _
 from django.views.generic.base import TemplateView
 from django.views.generic.edit import FormMixin
@@ -11,21 +12,26 @@ from wagtail import hooks
 from wagtail.actions.move_page import MovePageAction
 from wagtail.admin import messages
 from wagtail.admin.forms.pages import MoveForm
+from wagtail.admin.views.generic.permissions import PermissionCheckedMixin
 
 Page = swapper.load_model("wagtailcore", "Page")
 
 
-class MoveChooseDestinationView(TemplateView, FormMixin):
+class MoveChooseDestinationView(PermissionCheckedMixin, TemplateView, FormMixin):
     template_name = "wagtailadmin/pages/move_choose_destination.html"
     form_class = MoveForm
 
-    def setup(self, request, *args, **kwargs):
-        super().setup(request, *args, **kwargs)
-        self.page_to_move = get_object_or_404(Page, id=kwargs["page_to_move_id"])
-        self.page_perms = self.page_to_move.permissions_for_user(request.user)
-
+    def check_permissions(self):
         if not self.page_perms.can_move():
             raise PermissionDenied
+
+    @cached_property
+    def page_to_move(self):
+        return get_object_or_404(Page, id=self.kwargs["page_to_move_id"])
+
+    @cached_property
+    def page_perms(self):
+        return self.page_to_move.permissions_for_user(self.request.user)
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
