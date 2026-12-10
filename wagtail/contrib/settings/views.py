@@ -241,14 +241,8 @@ class PreviewOnEdit(preview.PreviewOnEdit):
         self.site = None
         if issubclass(self.model, BaseSiteSetting):
             self.site = get_object_or_404(Site, pk=self.pk)
-            obj = get_site_setting_for_user(self.model, self.site, self.request.user)
-        else:
-            obj = get_object_or_404(self.model, pk=self.pk)
-
-        if not self.user_has_permission_for_instance(self.permission_required, obj):
-            raise PermissionDenied
-
-        return obj
+            return get_site_setting_for_user(self.model, self.site, self.request.user)
+        return get_object_or_404(self.model, pk=self.pk)
 
     def get_extra_request_attrs(self):
         attrs = super().get_extra_request_attrs()
