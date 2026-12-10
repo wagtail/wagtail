@@ -2,6 +2,9 @@ from django.apps import apps
 from django.core import checks
 from django.db import models
 from django.test import TestCase
+from django.test.utils import isolate_apps
+from modelcluster.fields import ParentalKey
+from modelcluster.models import ClusterableModel
 
 from wagtail.models import DraftStateMixin, RevisionMixin
 
@@ -62,3 +65,36 @@ class TestDraftStateMixin(TestCase):
             pass
 
         self.assertEqual(DraftStateWithRevisionModel.check(), [])
+
+
+@isolate_apps("wagtail")
+class TestMultipleParentalKeysCheck(TestCase):
+    def test_child_with_multiple_parental_keys(self):
+        class Draft(DraftStateMixin, RevisionMixin, ClusterableModel):
+            pass
+
+        class OtherParent(ClusterableModel):
+            pass
+
+        class Child(models.Model):
+            draft = ParentalKey(
+                Draft, on_delete=models.CASCADE, related_name="children"
+            )
+            other = ParentalKey(
+                OtherParent, on_delete=models.CASCADE, related_name="children"
+            )
+
+        warning = Draft._check_multiple_parental_keys_on_children()
+
+        expected_warning = [
+            checks.Warning(
+                "wagtailcore.Draft has draft state enabled but its child model "
+                "wagtailcore.Child has more than one ParentalKey.",
+                hint="Child relations may be deleted when saving a draft. Use a "
+                "ForeignKey instead of ParentalKey for all but one of: draft, other.",
+                obj=Child._meta.get_field("draft"),
+                id="wagtailcore.W002",
+            )
+        ]
+
+        self.assertEqual(warning, expected_warning)
