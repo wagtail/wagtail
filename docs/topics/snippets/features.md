@@ -253,6 +253,10 @@ Publishing a snippet instance requires `publish` permission on the snippet model
 Wagtail does not yet have a mechanism to prevent editors from including unpublished ("draft") snippets in pages. When including a `DraftStateMixin`-enabled snippet in pages, make sure that you add necessary checks to handle how a draft snippet should be rendered (for example, by checking its `live` field). We are planning to improve this in the future.
 ```
 
+```{warning}
+A child model of a `DraftStateMixin`-enabled model should not have more than one `ParentalKey`. When a draft is saved, child objects that are not part of the edit form (for example, ones created through the other `ParentalKey`) may be deleted. Use a `ForeignKey` instead of `ParentalKey` for all but one of the relations. Wagtail reports this configuration with the `wagtailcore.W002` system check.
+```
+
 (wagtailsnippets_locking_snippets)=
 
 ## Locking snippets
