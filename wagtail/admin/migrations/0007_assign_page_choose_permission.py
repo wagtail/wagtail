@@ -15,7 +15,8 @@ def populate_page_choose_permission(apps, schema_editor):
         defaults={"name": "Choose pages"},
     )
     root_pages = list(Page.objects.filter(depth=1))
-    admin_groups = Group.objects.filter(permissions__codename="access_admin")
+    admin_content_type = ContentType.objects.get_by_natural_key("wagtailadmin", "admin")
+    admin_groups = Group.objects.filter(permissions__content_type=admin_content_type, permissions__codename="access_admin")
 
     # Assign page choose permission at the root level to all groups that have access to the admin
     for group in admin_groups:
