@@ -433,43 +433,41 @@ class RevisionsUnscheduleView(PermissionCheckedMixin, generic.RevisionsUnschedul
 class LockView(PermissionCheckedMixin, lock.LockView):
     permission_required = "lock"
 
-    def user_has_permission(self, permission):
+    def user_has_permission_for_instance(self, permission, instance):
         if self.request.user.is_superuser:
             return True
 
         if permission == self.permission_required and isinstance(
-            self.object, WorkflowMixin
+            instance, WorkflowMixin
         ):
-            current_workflow_task = self.object.current_workflow_task
+            current_workflow_task = instance.current_workflow_task
             if current_workflow_task:
-                return current_workflow_task.user_can_lock(
-                    self.object, self.request.user
-                )
+                return current_workflow_task.user_can_lock(instance, self.request.user)
 
-        return super().user_has_permission(permission)
+        return super().user_has_permission_for_instance(permission, instance)
 
 
 class UnlockView(PermissionCheckedMixin, lock.UnlockView):
     permission_required = "unlock"
 
-    def user_has_permission(self, permission):
+    def user_has_permission_for_instance(self, permission, instance):
         if self.request.user.is_superuser:
             return True
 
         if permission == self.permission_required:
             # Allow unlocking even if the user does not have the 'unlock' permission
             # if they are the user who locked the object
-            if self.object.locked_by_id == self.request.user.pk:
+            if instance.locked_by_id == self.request.user.pk:
                 return True
 
-            if isinstance(self.object, WorkflowMixin):
-                current_workflow_task = self.object.current_workflow_task
+            if isinstance(instance, WorkflowMixin):
+                current_workflow_task = instance.current_workflow_task
                 if current_workflow_task:
                     return current_workflow_task.user_can_unlock(
-                        self.object, self.request.user
+                        instance, self.request.user
                     )
 
-        return super().user_has_permission(permission)
+        return super().user_has_permission_for_instance(permission, instance)
 
 
 class WorkflowActionView(workflow.WorkflowAction):

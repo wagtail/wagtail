@@ -315,6 +315,7 @@ class EditView(generic.EditView):
 
 class URLGeneratorView(generic.InspectView):
     any_permission_required = ["change"]
+    instance_for_permission = None
     model = get_image_model()
     pk_url_kwarg = "image_id"
     header_icon = "image"
@@ -474,11 +475,6 @@ class DeleteView(generic.DeleteView):
     index_url_name = "wagtailimages:index"
     page_title = gettext_lazy("Delete image")
 
-    def user_has_permission(self, permission):
-        return self.permission_policy.user_has_permission_for_instance(
-            self.request.user, permission, self.object
-        )
-
     @property
     def confirmation_message(self):
         # This message will only appear in the singular, but we specify a plural
@@ -533,11 +529,6 @@ class UsageView(generic.UsageView):
 
     def get_base_object_queryset(self):
         return super().get_base_object_queryset().select_related("uploaded_by_user")
-
-    def user_has_permission(self, permission):
-        return self.permission_policy.user_has_permission_for_instance(
-            self.request.user, permission, self.object
-        )
 
     def get_page_subtitle(self):
         return self.object.title
