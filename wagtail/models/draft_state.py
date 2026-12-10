@@ -2,6 +2,7 @@ from django.core import checks
 from django.db import models
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
+from modelcluster.fields import ParentalKey
 
 from wagtail.actions.publish_revision import PublishRevisionAction
 from wagtail.actions.unpublish import UnpublishAction
@@ -50,6 +51,7 @@ class DraftStateMixin(models.Model):
         return [
             *super().check(**kwargs),
             *cls._check_revision_mixin(),
+            *cls._check_multiple_parental_keys_on_children(),
         ]
 
     @classmethod
@@ -69,6 +71,46 @@ class DraftStateMixin(models.Model):
             return [error]
 
         return []
+
+    @classmethod
+    def _check_multiple_parental_keys_on_children(cls):
+        """
+        Warn about child models with several ParentalKeys, as saving a draft may
+        delete child objects created through the other ParentalKey.
+        See https://github.com/wagtail/wagtail/issues/14615.
+        """
+        warnings = []
+        for related_object in cls._meta.related_objects:
+            field = related_object.field
+            # Only direct children, so subclasses don't repeat the warning.
+            if (
+                not isinstance(field, ParentalKey)
+                or field.remote_field.model is not cls
+            ):
+                continue
+
+            other_parental_keys = [
+                f.name
+                for f in field.model._meta.fields
+                if isinstance(f, ParentalKey) and f is not field
+            ]
+            if other_parental_keys:
+                warnings.append(
+                    checks.Warning(
+                        f"{cls._meta.label} has draft state enabled but its child "
+                        f"model {field.model._meta.label} has more than one "
+                        "ParentalKey.",
+                        hint=(
+                            "Child relations may be deleted when saving a draft. Use "
+                            "a ForeignKey instead of ParentalKey for all but one of: "
+                            f"{', '.join([field.name, *other_parental_keys])}."
+                        ),
+                        obj=field,
+                        id="wagtailcore.W002",
+                    )
+                )
+
+        return warnings
 
     @property
     def approved_schedule(self):

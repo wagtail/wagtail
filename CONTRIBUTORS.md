@@ -1041,6 +1041,7 @@
 * Immanuel Tikhonov
 * Andrew Gonzalez
 * Nakul Khanna
+* Panos Dine
 
 ## Translators
 
