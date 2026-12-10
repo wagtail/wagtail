@@ -11,7 +11,14 @@ from django.utils import timezone
 from freezegun import freeze_time
 
 from wagtail.log_actions import LogContext, log
-from wagtail.models import GroupPagePermission, PageLogEntry, PageViewRestriction
+from wagtail.models import (
+    GroupApprovalTask,
+    GroupPagePermission,
+    PageLogEntry,
+    PageViewRestriction,
+    Workflow,
+    WorkflowTask,
+)
 from wagtail.test.testapp.models import CustomPermissionPage, SimplePage
 from wagtail.test.utils import Page, WagtailTestUtils
 from wagtail.test.utils.template_tests import AdminTemplateTestUtils
@@ -615,6 +622,51 @@ class TestAuditLogAdmin(AdminTemplateTestUtils, WagtailTestUtils, TestCase):
             response.context["message"],
             "Sorry, you do not have permission to access this area.",
         )
+        response = self.client.get(
+            reverse(
+                "wagtailadmin_pages:history", kwargs={"page_id": self.hello_page.id}
+            ),
+        )
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+
+    def test_page_history_for_workflow_reviewer(self):
+        reviewer = self.create_user("reviewer", password="password")
+        reviewer.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="wagtailadmin", codename="access_admin"
+            )
+        )
+        reviewers = Group.objects.create(name="Reviewers")
+        reviewer.groups.add(reviewers)
+        task = GroupApprovalTask.objects.create(name="Review")
+        task.groups.add(reviewers)
+        workflow = Workflow.objects.create(name="Review workflow")
+        WorkflowTask.objects.create(workflow=workflow, task=task, sort_order=1)
+        self.hello_page.save_revision()
+        workflow.start(self.hello_page, self.administrator)
+        self.login(user=reviewer)
+
+        response = self.client.get(
+            reverse(
+                "wagtailadmin_pages:history", kwargs={"page_id": self.hello_page.id}
+            ),
+        )
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+
+    def test_page_history_for_publisher_without_other_permissions(self):
+        publisher = self.create_user("publisher", password="password")
+        publishers = Group.objects.create(name="Publishers")
+        publishers.permissions.add(
+            Permission.objects.get(
+                content_type__app_label="wagtailadmin", codename="access_admin"
+            )
+        )
+        publisher.groups.add(publishers)
+        GroupPagePermission.objects.create(
+            group=publishers, page=self.hello_page, permission_type="publish"
+        )
+        self.login(user=publisher)
+
         response = self.client.get(
             reverse(
                 "wagtailadmin_pages:history", kwargs={"page_id": self.hello_page.id}

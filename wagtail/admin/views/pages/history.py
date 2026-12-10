@@ -79,18 +79,13 @@ class PageHistoryView(GenericPageBreadcrumbsMixin, history.HistoryView):
     revisions_revert_url_name = "wagtailadmin_pages:revisions_revert"
     revisions_compare_url_name = "wagtailadmin_pages:revisions_compare"
     revisions_unschedule_url_name = "wagtailadmin_pages:revisions_unschedule"
-    instance_for_permission = None
 
-    def get_object(self):
-        page = get_object_or_404(self.model, id=self.pk).specific
-
-        perms = page.permissions_for_user(self.request.user)
-        if not (
-            perms.can_view_revisions() and (perms.can_publish() or perms.can_edit())
-        ):
+    def check_permissions(self):
+        if not self.user_can_view_revisions():
             raise PermissionDenied
 
-        return page
+    def get_object(self):
+        return get_object_or_404(self.model, id=self.pk).specific
 
     def get_page_subtitle(self):
         return self.object.get_admin_display_title()

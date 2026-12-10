@@ -89,9 +89,7 @@ class UsageView(GenericPageBreadcrumbsMixin, generic.UsageView):
     header_icon = "doc-empty-inverse"
     usage_url_name = "wagtailadmin_pages:usage"
     edit_url_name = "wagtailadmin_pages:edit"
-    instance_for_permission = None
 
-    def dispatch(self, request, *args, **kwargs):
-        if not self.object.permissions_for_user(request.user).can_edit():
+    def check_permissions(self):
+        if not self.object.permissions_for_user(self.request.user).can_edit():
             raise PermissionDenied
-        return super().dispatch(request, *args, **kwargs)
