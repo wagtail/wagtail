@@ -1,0 +1,65 @@
+name: 🔐 Security report
+description: For MEDIUM and LOW severity security issues. HIGH severity issues should be reported privately to security@wagtail.org
+labels:
+  ['type:Bug', 'component:Security', 'severity:Unrated', 'status:Unconfirmed']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this security issue!
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Vulnerability description
+      placeholder: Tell us what you see!
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Please provide detailed steps to reproduce the issue.
+      value: |
+        1. Start a new project with `wagtail start myproject`
+        2. Edit models.py as follows...
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: additional-info
+    attributes:
+      label: Additional information
+      description: Any other relevant information - for example, a proposed fix
+    validations:
+      required: false
+
+  - type: dropdown
+    id: reproducibility
+    attributes:
+      label: Can be reproduced
+      description: Have you confirmed this issue on a fresh Wagtail project or the [bakerydemo](https://github.com/wagtail/bakerydemo)?
+      options:
+        - Not confirmed
+        - Yes, on a fresh Wagtail project
+        - Yes, on the bakerydemo
+    validations:
+      required: true
+
+  - type: textarea
+    id: versions-affected
+    attributes:
+      label: Versions affected (if known)
+      description: Which Wagtail versions are affected by this vulnerability?
+    validations:
+      required: false
+
+  - type: textarea
+    id: ai-disclosure
+    attributes:
+      label: AI disclosure
+      description: Please give details of any AI assistance that has been used in discovering or writing up this vulnerability, or "None" if no AI has been used.
+    validations:
+      required: true
