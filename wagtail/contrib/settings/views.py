@@ -112,7 +112,6 @@ class EditView(generic.EditView):
         self.model = get_model_from_url_params(app_name, model_name)
         self.pk = kwargs.get(self.pk_url_kwarg)
         super().setup(request, app_name, model_name, *args, **kwargs)
-        self.object = self.get_object()
 
     def run_before_hook(self):
         return self.run_hook("before_edit_setting", self.request, self.object)

@@ -12,7 +12,7 @@ from freezegun import freeze_time
 
 from wagtail.log_actions import LogContext, log
 from wagtail.models import GroupPagePermission, PageLogEntry, PageViewRestriction
-from wagtail.test.testapp.models import SimplePage
+from wagtail.test.testapp.models import CustomPermissionPage, SimplePage
 from wagtail.test.utils import Page, WagtailTestUtils
 from wagtail.test.utils.template_tests import AdminTemplateTestUtils
 from wagtail.utils.timestamps import render_timestamp
@@ -621,6 +621,76 @@ class TestAuditLogAdmin(AdminTemplateTestUtils, WagtailTestUtils, TestCase):
             ),
         )
         self.assertEqual(response.status_code, HTTPStatus.OK)
+
+    def test_page_history_actions_for_publisher_without_edit_permission(self):
+        publisher = self.create_user("publisher", password="password")
+        publishers = Group.objects.create(name="Publishers")
+        publishers.permissions.add(
+            Permission.objects.get(
+                content_type__app_label="wagtailadmin", codename="access_admin"
+            )
+        )
+        publisher.groups.add(publishers)
+        GroupPagePermission.objects.create(
+            group=publishers, page=self.hello_page, permission_type="publish"
+        )
+        GroupPagePermission.objects.create(
+            group=publishers, page=self.about_page, permission_type="change"
+        )
+        revision_1 = self.hello_page.save_revision(log_action=True)
+        revision_2 = self.hello_page.save_revision(log_action=True)
+        page_id = self.hello_page.id
+        edit_urls = [
+            reverse("wagtailadmin_pages:edit", args=(page_id,)),
+            reverse(
+                "wagtailadmin_pages:revisions_revert", args=(page_id, revision_1.id)
+            ),
+        ]
+        view_urls = [
+            reverse("wagtailadmin_pages:revisions_view", args=(page_id, revision_2.id)),
+            reverse(
+                "wagtailadmin_pages:revisions_compare",
+                args=(page_id, revision_1.id, revision_2.id),
+            ),
+        ]
+        history_url = reverse("wagtailadmin_pages:history", args=(page_id,))
+
+        for user, can_edit in [(self.editor, True), (publisher, False)]:
+            with self.subTest(user=user):
+                self.login(user=user)
+                response = self.client.get(history_url)
+                self.assertEqual(response.status_code, HTTPStatus.OK)
+                soup = self.get_soup(response.content)
+                for url in edit_urls:
+                    self.assertEqual(bool(soup.select(f'a[href="{url}"]')), can_edit)
+                for url in view_urls:
+                    self.assertTrue(soup.select(f'a[href="{url}"]'))
+
+    def test_page_history_respects_can_view_revisions(self):
+        page = CustomPermissionPage(title="Custom", slug="custom")
+        self.root_page.add_child(instance=page)
+        revision_1 = page.save_revision(log_action=True)
+        revision_2 = page.save_revision(log_action=True)
+        self.login(user=self.administrator)
+
+        response = self.client.get(
+            reverse("wagtailadmin_pages:history", args=(page.id,))
+        )
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        soup = self.get_soup(response.content)
+        for url in [
+            reverse("wagtailadmin_pages:revisions_view", args=(page.id, revision_2.id)),
+            reverse(
+                "wagtailadmin_pages:revisions_compare",
+                args=(page.id, revision_1.id, revision_2.id),
+            ),
+        ]:
+            with self.subTest(url=url):
+                self.assertFalse(soup.select(f'a[href="{url}"]'))
+        revert_url = reverse(
+            "wagtailadmin_pages:revisions_revert", args=(page.id, revision_1.id)
+        )
+        self.assertTrue(soup.select(f'a[href="{revert_url}"]'))
 
     def test_num_queries(self):
         self.login(user=self.editor)

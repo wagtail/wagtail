@@ -88,7 +88,9 @@ class CreateAction(BaseAction):
         if (
             self.draftstate_enabled
             and self.user
-            and not self.permission_policy.user_has_permission(self.user, "publish")
+            and not self.permission_policy.user_has_permission_for_instance(
+                self.user, "publish", self.instance
+            )
         ):
             model_name = self.instance._meta.verbose_name
             raise CreatePermissionError(

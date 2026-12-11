@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from io import BytesIO
 from unittest import mock
 
@@ -37,7 +37,7 @@ from wagtail.images.tests.utils import get_test_image_file
 from wagtail.models import Locale, Workflow, WorkflowContentType
 from wagtail.permissions import policy_registry
 from wagtail.snippets.blocks import SnippetChooserBlock
-from wagtail.snippets.models import register_snippet
+from wagtail.snippets.models import get_editable_models, register_snippet
 from wagtail.snippets.views.snippets import SnippetViewSet
 from wagtail.snippets.widgets import AdminSnippetChooser
 from wagtail.test.testapp.models import (
@@ -1891,6 +1891,161 @@ class TestCustomPermissionPolicy(BaseSnippetViewSetTests):
             with self.subTest(view_name=view_name):
                 response = getattr(self.client, method)(self.get_url(view_name, args))
                 self.assertRedirects(response, reverse("wagtailadmin_home"))
+
+    def test_index_view_with_custom_queryset_using_policy(self):
+        self.model.objects.create(text="[RESTRICTED] Hello World")
+        readonly = self.model.objects.create(text="[READONLY] Hello World")
+
+        for params in [{}, {"q": "Hello"}]:
+            with self.subTest(params=params):
+                response = self.client.get(self.get_url("list"), params)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    sorted(response.context["object_list"], key=lambda obj: obj.pk),
+                    [self.object, readonly],
+                )
+
+    def test_history_view_actions(self):
+        revision_1 = self.object.save_revision(log_action=True)
+        revision_2 = self.object.save_revision(
+            log_action=True,
+            approved_go_live_at=now() + timedelta(days=1),
+        )
+        pk = quote(self.object.pk)
+        change_urls = [
+            self.get_url("edit", args=(pk,)),
+            self.get_url("revisions_revert", args=(pk, revision_1.id)),
+            self.get_url("revisions_view", args=(pk, revision_2.id)),
+            self.get_url("revisions_compare", args=(pk, revision_1.id, revision_2.id)),
+        ]
+        unschedule_url = self.get_url("revisions_unschedule", args=(pk, revision_2.id))
+
+        cases = [
+            ("Hello World", True, True),
+            ("[DENY change] Hello World", False, True),
+            ("[DENY publish] Hello World", True, False),
+        ]
+        for text, can_change, can_publish in cases:
+            with self.subTest(text=text):
+                self.model.objects.filter(pk=self.object.pk).update(text=text)
+                response = self.client.get(self.get_url("history", args=(pk,)))
+                self.assertEqual(response.status_code, 200)
+                soup = self.get_soup(response.content)
+                for url in change_urls:
+                    self.assertEqual(
+                        bool(soup.select(f'a[href="{url}"]')), can_change, url
+                    )
+                self.assertEqual(
+                    bool(soup.select(f'a[href="{unschedule_url}"]')), can_publish
+                )
+
+    def test_edit_view_publish_actions(self):
+        pk = quote(self.object.pk)
+        edit_url = self.get_url("edit", args=(pk,))
+        unpublish_url = self.get_url("unpublish", args=(pk,))
+        cases = [
+            ("Hello World", True),
+            ("[DENY publish] Hello World", False),
+        ]
+        for text, can_publish in cases:
+            with self.subTest(text=text):
+                self.model.objects.filter(pk=self.object.pk).update(text=text)
+                response = self.client.get(edit_url)
+                soup = self.get_soup(response.content)
+                self.assertEqual(
+                    bool(soup.select('button[name="action-publish"]')), can_publish
+                )
+                self.assertEqual(
+                    bool(soup.select(f'a[href="{unpublish_url}"]')), can_publish
+                )
+
+    def test_edit_view_cannot_publish_denied_instance(self):
+        self.model.objects.filter(pk=self.object.pk).update(
+            text="[DENY publish] Hello World"
+        )
+        response = self.client.post(
+            self.get_url("edit", args=(quote(self.object.pk),)),
+            {
+                "text": "Updated",
+                "country_code": "UK",
+                "some_number": 1,
+                "action-publish": "action-publish",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.object.refresh_from_db()
+        self.assertEqual(self.object.text, "[DENY publish] Hello World")
+        self.assertIsNone(self.object.live_revision)
+        self.assertEqual(self.object.latest_revision.content["text"], "Updated")
+
+    def test_lock_view_denied_for_instance(self):
+        self.model.objects.filter(pk=self.object.pk).update(
+            text="[DENY lock] Hello World"
+        )
+        response = self.client.post(self.get_url("lock", args=(quote(self.object.pk),)))
+        self.assertRedirects(response, reverse("wagtailadmin_home"))
+        self.object.refresh_from_db()
+        self.assertFalse(self.object.locked)
+
+    def test_bulk_action_select_all(self):
+        hidden = self.model.objects.create(text="[HIDDEN] Hello World")
+        readonly = self.model.objects.create(text="[READONLY] Hello World")
+        self.model.objects.create(text="[RESTRICTED] Hello World")
+        url = (
+            reverse(
+                "wagtail_bulk_action",
+                args=(
+                    self.model._meta.app_label,
+                    self.model._meta.model_name,
+                    "delete",
+                ),
+            )
+            + "?id=all"
+        )
+
+        response = self.client.get(url)
+        self.assertEqual(
+            [item["item"] for item in response.context["items"]], [self.object]
+        )
+        self.assertEqual(response.context["items_with_no_access"], [readonly])
+
+        # Test default behavior when get_queryset is not overridden
+        with mock.patch.object(
+            self.model.snippet_viewset,
+            "get_queryset",
+            return_value=None,
+        ):
+            response = self.client.get(url)
+        self.assertEqual(
+            [item["item"] for item in response.context["items"]],
+            [self.object, hidden],
+        )
+        self.assertEqual(response.context["items_with_no_access"], [readonly])
+
+    def test_get_editable_models(self):
+        self.assertIn(self.model, get_editable_models(self.user))
+        self.user.first_name = "[FORBIDDEN]"
+        self.user.save()
+        self.assertNotIn(self.model, get_editable_models(self.user))
+
+    @override_settings(WAGTAIL_I18N_ENABLED=True)
+    def test_edit_view_translations(self):
+        translation = self.object.copy_for_translation(
+            Locale.objects.create(language_code="fr")
+        )
+        translation.save()
+        edit_url = self.get_url("edit", args=(quote(self.object.pk),))
+
+        response = self.client.get(edit_url)
+        self.assertEqual(
+            [item["url"] for item in response.context["translations"]],
+            [self.get_url("edit", args=(quote(translation.pk),))],
+        )
+
+        translation.text = "[RESTRICTED] Bonjour"
+        translation.save()
+        response = self.client.get(edit_url)
+        self.assertEqual(response.context["translations"], [])
 
     def test_registered_policy(self):
         permission_policy = policy_registry.get_by_type(self.model)
