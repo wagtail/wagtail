@@ -33,7 +33,12 @@ class LogEntryQuerySet(models.QuerySet):
         """
         Returns a set of user IDs of users who have created at least one log entry in this QuerySet
         """
-        return set(self.order_by().values_list("user_id", flat=True).distinct())
+        return set(
+            self.order_by()
+            .filter(user_id__isnull=False)
+            .values_list("user_id", flat=True)
+            .distinct()
+        )
 
     def get_users(self):
         """
