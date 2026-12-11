@@ -210,8 +210,19 @@ export class InlineUserbar extends HTMLElement {
           el.setAttribute('data-error-name', name);
           el.setAttribute('data-help-text', helpText);
 
-          // Risk of conflicts with sibling / hierarchy selectors (+, ~, :nth-child, :last-child).
-          targetElement.insertAdjacentElement('afterend', el);
+          // Avoid inserting <wagtail-inline-userbar> directly inside table rows or
+          // table containers, where browsers create extra anonymous table cells.
+          if (targetElement.matches('th, td')) {
+            targetElement.insertAdjacentElement('beforeend', el);
+          } else if (
+            targetElement.matches('tr, thead, tbody, tfoot, colgroup, col')
+          ) {
+            const table = targetElement.closest('table');
+            (table ?? targetElement).insertAdjacentElement('afterend', el);
+          } else {
+            // Risk of conflicts with sibling / hierarchy selectors (+, ~, :nth-child, :last-child).
+            targetElement.insertAdjacentElement('afterend', el);
+          }
           annotations.push(el);
         }
       }
