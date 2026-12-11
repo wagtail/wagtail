@@ -27,6 +27,7 @@ Changelog
  * Maintenance: Restrict uv lockfile to Python 3.11.5+ to drop insecure soupsieve versions (Samuel Rojas, Sage Abdullah)
  * Maintenance: Relax django-taggit dependency to allow 7.x (Sage Abdullah)
  * Maintenance: Migrate frontend build tooling from Webpack to Rspack (Sage Abdullah)
+ * Maintenance: Exclude null user IDs from `LogEntryQuerySet.get_user_ids()` to fix tests against Django 6.2 (Sage Abdullah)
 
 
 8.1.1 (07.12.2026)
