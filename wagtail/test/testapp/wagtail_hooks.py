@@ -295,6 +295,11 @@ class FullFeaturedPermissionPolicy(ModelPermissionPolicy):
             return False
         return super().user_has_permission(user, action)
 
+    def user_has_permission_for_instance(self, user, action, instance):
+        if "[RESTRICTED]" in instance.text:
+            return False
+        return super().user_has_permission_for_instance(user, action, instance)
+
 
 class FullFeaturedSnippetChooserViewSet(SnippetChooserViewSet):
     form_fields = ["text", "country_code", "some_number"]

@@ -96,6 +96,7 @@ class SearchPromotionCreateEditMixin:
     form_class = forms.QueryForm
     header_icon = "pick"
     page_subtitle = gettext_lazy("Promoted search result")
+    instance_for_permission = None
 
     @cached_property
     def permission_policy(self):
@@ -213,6 +214,7 @@ class DeleteView(generic.DeleteView):
     delete_url_name = "wagtailsearchpromotions:delete"
     header_icon = "pick"
     template_name = "wagtailsearchpromotions/confirm_delete.html"
+    instance_for_permission = None
 
     @cached_property
     def permission_policy(self):
