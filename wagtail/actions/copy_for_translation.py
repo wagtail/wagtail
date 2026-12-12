@@ -74,17 +74,37 @@ class CopyPageForTranslationAction(BaseAction):
 
     def check(self, skip_permission_checks=False):
         # Permission checks
-        if (
-            self.user
-            and not skip_permission_checks
-            and not (
+        if self.user and not skip_permission_checks:
+            if not (
                 self.user.has_perms(["simple_translation.submit_translation"])
-                and self.page.permissions_for_user(self.user).can_edit()
+                and self.page.permissions_for_user(self.user).can_copy(
+                    recursive=self.include_subtree
+                )
+            ):
+                if self.include_subtree:
+                    raise CopyPageForTranslationPermissionError(
+                        "You do not have permission to submit a translation for this page and its descendants."
+                    )
+                else:
+                    raise CopyPageForTranslationPermissionError(
+                        "You do not have permission to submit a translation for this page."
+                    )
+
+        if self.user and not skip_permission_checks and self.copy_parents:
+            ancestors = (
+                self.page.get_ancestors(inclusive=False)
+                .exclude(depth=1)
+                .order_by("-depth")
             )
-        ):
-            raise CopyPageForTranslationPermissionError(
-                "You do not have permission to submit a translation for this page."
-            )
+            for ancestor in ancestors:
+                try:
+                    ancestor.get_translation(self.locale)
+                    break  # stop at the first translated ancestor
+                except ancestor.__class__.DoesNotExist:
+                    if not ancestor.permissions_for_user(self.user).can_edit():
+                        raise CopyPageForTranslationPermissionError(
+                            "You do not have permission to copy the parent pages for translation."
+                        ) from None
 
     def walk(self, current_page):
         for child_page in current_page.get_children():

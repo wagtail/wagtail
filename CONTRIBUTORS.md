@@ -1008,6 +1008,7 @@
 * Keerthi Kumar
 * Damien Meur
 * Ayush Kumar
+* Nirav S
 * Vignesh Komma
 * Jakub Mastalerz
 * xutao
@@ -1018,7 +1019,6 @@
 * Longwei Wang
 * Cerebrovinny
 * Anass Bali
-* Muted Cybersecurity S.L.
 * Dexx-tech
 * Roee Sivan
 * Beth Parnell
@@ -1028,6 +1028,18 @@
 * Benedict Jackson
 * Émile Nadeau
 * Jeonghun Mun
+* Dan Tompkins
+* Samuel Rojas
+* Akshita Katiyar
+* Miguel Segovia Gil
+* Javier García Herrera (Muted Cybersecurity)
+* Al Baradi Joy
+* Jun Wei
+* Uttej Badwane
+* Prashant Giri
+* kigma00
+* Immanuel Tikhonov
+* Andrew Gonzalez
 
 ## Translators
 

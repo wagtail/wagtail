@@ -4,18 +4,34 @@ Changelog
 8.2 (xx.xx.xxxx) - IN DEVELOPMENT
 ~~~~~~~~~~~~~~~~
 
+ * Add "choose" permission for pages (Matt Westcott)
  * Remember expanded and collapsed panels across page reloads and draft saves
  * Fix: Display translated text in the "Home" and "Snippets" breadcrumb items for snippet views (Shi Yao Wang)
  * Fix: Exclude the triggering user from workflow submission emails (Jeonghun Mun)
+ * Fix: Require POST requests for XLSX/CSV export endpoints (Matt Westcott, Sage Abdullah)
+ * Fix: Avoid sending `Content-Encoding: None` headers on documents served via sendfile (Dan Tompkins)
+ * Docs: Add guidelines on bug reports found through automated scanning (Matt Westcott)
+ * Docs: Document behaviour of `WAGTAILSIMPLETRANSLATION_SYNC_PAGE_TREE` under limited permissions (Matt Westcott)
  * Maintenance: Ignore `cached_property` deprecation in project template tests on Django 6.2+ (Sage Abdullah)
  * Maintenance: Remove jQuery usage in the privacy switch (Naman Khandelwal, Sage Abdullah)
  * Maintenance: Migrate `FilteredSelect` widget from jQuery to Stimulus `RulesController` (`w-rules`) (LB (Ben) Johnston)
  * Maintenance: Remove unused `user_can_edit_snippet_type` helper (Vignesh Komma)
+ * Maintenance: Fix tests for compatibility with soupsieve 4.x (Matt Westcott)
+ * Maintenance: Restrict uv lockfile to Python 3.11.5+ to drop insecure soupsieve versions (Samuel Rojas, Sage Abdullah)
+ * Maintenance: Relax django-taggit dependency to allow 7.x (Sage Abdullah)
+ * Maintenance: Migrate frontend build tooling from Webpack to Rspack (Sage Abdullah)
 
 
-8.1.1 (xx.xx.xxxx) - IN DEVELOPMENT
+8.1.1 (07.12.2026)
 ~~~~~~~~~~~~~~~~~~
 
+ * Security fix: Improper restriction handling on Page Workflows (Benedict Jackson, Maciej Baron, Jake Howard)
+ * Security fix: Stored XSS attack via TableBlock (Miguel Segovia Gil, Matt Westcott)
+ * Security fix: Improper information disclosure via recursive page copy (Javier García Herrera, Al Baradi Joy, Matt Westcott, Sage Abdullah)
+ * Security fix: Unauthorized parent copy on API v3 copy for translation action (Jun Wei, Matt Westcott)
+ * Security fix: Improper restriction handling on API v3 revert endpoint (Uttej Badwane, Prashant Giri, Sage Abdullah)
+ * Security fix: Improper restriction handling on API token history and usage views (kigma00, Sage Abdullah)
+ * Security fix: Improper restriction handling on reading draft snippets via API v3 (Immanuel Tikhonov, Andrew Gonzalez, Matt Westcott)
  * Fix: Prevent `published` / `page_published` signals and alias updates when scheduling a revision for future publishing (Benedict Jackson, Émile Nadeau)
 
 
@@ -54,6 +70,7 @@ Changelog
  * Fix: Improve performance of `instances_user_has_any_permission_for` and `explorable_instances` in `PagePermissionPolicy` (Ayush Kumar)
  * Fix: Make `ancestor_of`, `child_of`, `descendant_of` and `translation_of` filters in V3 API correctly handle reference pages outside of the result set criteria (Satyam Laheri)
  * Fix: Ensure signature check failure on redirect import raises `SuspiciousOperation` rather than `AttributeError` (Matt Westcott)
+ * Fix: Prevent the collapsed page editor minimap from being scrollable, fixing `scrollable-region-focusable` axe warnings (Nirav S)
  * Fix: Prevent syntax errors from crashing a dev server with a `RuntimeError` when using jinja2 (Sage Abdullah, Matt Westcott)
  * Fix: Add `Vary: X-Requested-With` to responses from pages with an `ajax_template` (Albina Starykova)
  * Fix: Protect workflow action buttons against multiple submissions that could cause a crash or an overwrite (Nick Moreton, Jakub Mastalerz, Sage Abdullah)
@@ -81,6 +98,18 @@ Changelog
  * Maintenance: Update project template to use Django 6.1's `MAILERS` setting (Sage Abdullah)
  * Maintenance: Add soft deprecation notice for Wagtail API v2 (Sage Abdullah)
  * Maintenance: Use `MAILERS` on Django 6.1+ when sending emails to avoid deprecation warnings (Sage Abdullah)
+
+
+8.0.2 (07.12.2026)
+~~~~~~~~~~~~~~~~~~
+
+ * Security fix: Improper restriction handling on Page Workflows (Benedict Jackson, Maciej Baron, Jake Howard)
+ * Security fix: Stored XSS attack via TableBlock (Miguel Segovia Gil, Matt Westcott)
+ * Security fix: Improper information disclosure via recursive page copy (Javier García Herrera, Al Baradi Joy, Matt Westcott, Sage Abdullah)
+ * Security fix: Unauthorized parent copy on API v3 copy for translation action (Jun Wei, Matt Westcott)
+ * Security fix: Improper restriction handling on API v3 revert endpoint (Uttej Badwane, Prashant Giri, Sage Abdullah)
+ * Security fix: Improper restriction handling on API token history and usage views (kigma00, Sage Abdullah)
+ * Security fix: Improper restriction handling on reading draft snippets via API v3 (Immanuel Tikhonov, Andrew Gonzalez, Matt Westcott)
 
 
 8.0.1 (20.10.2026)
@@ -123,11 +152,11 @@ Changelog
  * Add rich text serializing to HTML support in the v2 API (Thibaud Colas)
  * Expose the block `id` as a template context variable when rendering children of `StreamBlock` and `ListBlock` (Sage Abdullah)
  * Add extension blocks for image and document stats in the edit view templates (Preeti Singh)
- * Security fix: Improper restriction handling on Pages admin API (xuliang@QAX, Dan Braghis)
- * Security fix: Identification of documents by SHA1 hash (Anand Himanshu, Matt Westcott)
- * Security fix: Improper restriction handling on descendant collections in Documents and Images API (Ta Duc Thien, Matt Westcott)
- * Security fix: Improper permission handling when copying snippets (tinyb0y, Matt Westcott)
- * Security fix: Improper restriction handling on Page translation API endpoint (tinyb0y, Matt Westcott)
+ * CVE-2026-55468: Improper restriction handling on Pages admin API (xuliang@QAX, Dan Braghis)
+ * CVE-2026-125105: Identification of documents by SHA1 hash (Anand Himanshu, Matt Westcott)
+ * CVE-2026-123820: Improper restriction handling on descendant collections in Documents and Images API (Ta Duc Thien, Matt Westcott)
+ * CVE-2026-123819: Improper permission handling when copying snippets (tinyb0y, Matt Westcott)
+ * CVE-2026-125106: Improper restriction handling on Page translation API endpoint (tinyb0y, Matt Westcott)
  * Fix: Make `SnippetChooserViewSet.widget_class` a class instead of an instance (Amrinder Singh, Sage Abdullah)
  * Fix: Prevent an error when approving a workflow that has been cancelled in a different session (Kailesh)
  * Fix: Accommodate multilingual sites in skipping the "choose parent" step when creating a new page from a flat page listing (Amrinder Singh)
@@ -162,9 +191,12 @@ Changelog
  * Maintenance: Format Python code in documentation using ruff (Thibaud Colas)
  * Maintenance: Use Ubuntu 26.04 ARM runner for GitHub Actions workflows (Storm Heg)
 
-7.4.5 (xx.xx.xxxx) - IN DEVELOPMENT
+7.4.5 (07.12.2026)
 ~~~~~~~~~~~~~~~~~~
 
+ * Security fix: Improper restriction handling on Page Workflows (Benedict Jackson, Maciej Baron, Jake Howard)
+ * Security fix: Stored XSS attack via TableBlock (Miguel Segovia Gil, Matt Westcott)
+ * Security fix: Improper information disclosure via recursive page copy (Javier García Herrera, Al Baradi Joy, Matt Westcott, Sage Abdullah)
  * Fix: Prevent `published` / `page_published` signals and alias updates when scheduling a revision for future publishing (Benedict Jackson, Émile Nadeau)
 
 7.4.4 (20.10.2026)
@@ -179,11 +211,11 @@ Changelog
 7.4.3 (20.08.2026)
 ~~~~~~~~~~~~~~~~~~
 
- * Security fix: Improper restriction handling on Pages admin API (xuliang@QAX, Dan Braghis)
- * Security fix: Identification of documents by SHA1 hash (Anand Himanshu, Matt Westcott)
- * Security fix: Improper restriction handling on descendant collections in Documents and Images API (Ta Duc Thien, Matt Westcott)
- * Security fix: Improper permission handling when copying snippets (tinyb0y, Matt Westcott)
- * Security fix: Improper restriction handling on Page translation API endpoint (tinyb0y, Matt Westcott)
+ * CVE-2026-55468: Improper restriction handling on Pages admin API (xuliang@QAX, Dan Braghis)
+ * CVE-2026-125105: Identification of documents by SHA1 hash (Anand Himanshu, Matt Westcott)
+ * CVE-2026-123820: Improper restriction handling on descendant collections in Documents and Images API (Ta Duc Thien, Matt Westcott)
+ * CVE-2026-123819: Improper permission handling when copying snippets (tinyb0y, Matt Westcott)
+ * CVE-2026-125106: Improper restriction handling on Page translation API endpoint (tinyb0y, Matt Westcott)
  * Fix: Ensure models with a UUID primary key can be previewed when creating a new instance (Sébastien Corbin)
  * Fix: Ensure the checks side panel recognises custom `ContentCheckerItem` subclasses (Robert Rollins)
  * Fix: Ensure form field clean_name is consistently set on form pages if autosave runs prematurely (Joey Jurjens)
@@ -323,10 +355,10 @@ Changelog
 7.3.4 (20.08.2026)
 ~~~~~~~~~~~~~~~~~~
 
- * Security fix: Improper restriction handling on Pages admin API (xuliang@QAX, Dan Braghis)
- * Security fix: Identification of documents by SHA1 hash (Anand Himanshu, Matt Westcott)
- * Security fix: Improper restriction handling on descendant collections in Documents and Images API (Ta Duc Thien, Matt Westcott)
- * Security fix: Improper permission handling when copying snippets (tinyb0y, Matt Westcott)
+ * CVE-2026-55468: Improper restriction handling on Pages admin API (xuliang@QAX, Dan Braghis)
+ * CVE-2026-125105: Identification of documents by SHA1 hash (Anand Himanshu, Matt Westcott)
+ * CVE-2026-123820: Improper restriction handling on descendant collections in Documents and Images API (Ta Duc Thien, Matt Westcott)
+ * CVE-2026-123819: Improper permission handling when copying snippets (tinyb0y, Matt Westcott)
  * Security fix: Improper restriction handling on Page translation API endpoint (tinyb0y, Matt Westcott)
  * Maintenance: Update base managers for Page and Collection to avoid warnings from django-treebeard 5.3 (Samir Shah)
 
@@ -672,11 +704,11 @@ Changelog
 7.0.9 (20.08.2026)
 ~~~~~~~~~~~~~~~~~~
 
- * Security fix: Improper restriction handling on Pages admin API (xuliang@QAX, Dan Braghis)
- * Security fix: Identification of documents by SHA1 hash (Anand Himanshu, Matt Westcott)
- * Security fix: Improper restriction handling on descendant collections in Documents and Images API (Ta Duc Thien, Matt Westcott)
- * Security fix: Improper permission handling when copying snippets (tinyb0y, Matt Westcott)
- * Security fix: Improper restriction handling on Page translation API endpoint (tinyb0y, Matt Westcott)
+ * CVE-2026-55468: Improper restriction handling on Pages admin API (xuliang@QAX, Dan Braghis)
+ * CVE-2026-125105: Identification of documents by SHA1 hash (Anand Himanshu, Matt Westcott)
+ * CVE-2026-123820: Improper restriction handling on descendant collections in Documents and Images API (Ta Duc Thien, Matt Westcott)
+ * CVE-2026-123819: Improper permission handling when copying snippets (tinyb0y, Matt Westcott)
+ * CVE-2026-125106: Improper restriction handling on Page translation API endpoint (tinyb0y, Matt Westcott)
  * Maintenance: Update base managers for Page and Collection to avoid warnings from django-treebeard 5.3 (Samir Shah)
 
 7.0.8 (15.06.2026)

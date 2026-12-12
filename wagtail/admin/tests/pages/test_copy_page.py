@@ -1,3 +1,4 @@
+from django.contrib.auth import get_permission_codename
 from django.contrib.auth.models import Group, Permission
 from django.http import HttpRequest, HttpResponse
 from django.test import TestCase
@@ -812,6 +813,70 @@ class TestPageCopy(WagtailTestUtils, TestCase):
         self.assertFalse(
             any(Page.find_problems()), msg="treebeard found consistency problems"
         )
+
+    def test_page_copy_as_editor_without_descendant_edit_permission(self):
+        """
+        If a user has edit permission for a page but not for all of its descendants - which can happen
+        if they have "add" permission and own the root page but descendants are owned by other users -
+        they should still be able to access the copy page form, but without the "copy subpages" option,
+        and attempting to copy subpages should not succeed.
+        """
+        # Turn user into an editor who can add pages but not publish them
+        self.user.is_superuser = False
+        editors = Group.objects.get(name="Editors")
+        # Remove "edit" permission from the editors group so that they only have "add" permission
+        editors.page_permissions.filter(
+            permission__codename=get_permission_codename("change", Page._meta)
+        ).delete()
+
+        self.user.groups.add(editors)
+        self.user.save()
+
+        superuser = self.create_superuser(username="superuser", password="password")
+        # assign test_page and test_child_page to user, test_unpublished_child_page to superuser
+        self.test_page.owner = self.user
+        self.test_page.save()
+        self.test_child_page.owner = self.user
+        self.test_child_page.save()
+        self.test_unpublished_child_page.owner = superuser
+        self.test_unpublished_child_page.save()
+
+        # Get copy page
+        response = self.client.get(
+            reverse("wagtailadmin_pages:copy", args=(self.test_page.id,))
+        )
+
+        # The user should have access to the copy page
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "wagtailadmin/pages/copy.html")
+
+        # Make sure the "copy subpages" option is omitted
+        self.assertNotContains(response, "Copy subpages")
+
+        post_data = {
+            "new_title": "Hello world 2",
+            "new_slug": "hello-world-2",
+            "new_parent_page": str(self.sibling_page.id),
+            "copy_subpages": True,
+            "publish_copies": False,
+            "alias": False,
+        }
+        response = self.client.post(
+            reverse("wagtailadmin_pages:copy", args=(self.test_page.id,)), post_data
+        )
+        # The permission check happens during CopyForm.clean, and as we've seen from the GET case,
+        # the "copy subpages" option is omitted from the form in this situation. As a result, the
+        # "copy_subpages" item in the post data is ignored, and the copy proceeds successfully as a
+        # non-recursive copy.
+        self.assertRedirects(
+            response, reverse("wagtailadmin_explore", args=(self.sibling_page.id,))
+        )
+
+        # The copy should have been created
+        self.sibling_page.refresh_from_db()
+        copied_page = self.sibling_page.get_children().get(slug="hello-world-2")
+        # - but its subpages shouldn't
+        self.assertEqual(copied_page.get_children().count(), 0)
 
     def test_before_copy_page_hook(self):
         def hook_func(request, page):

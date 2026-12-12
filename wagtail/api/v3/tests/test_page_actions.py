@@ -393,6 +393,51 @@ class TestV3PageCopy(TestV3PageActionsBase):
             ],
         )
 
+    def test_copy_as_editor_without_descendant_edit_permission(self):
+        """
+        If a user has edit permission for a page but not for all of its descendants - which can happen
+        if they have "add" permission and own the root page but descendants are owned by other users -
+        they should only be able to copy the page itself, without its subpages.
+        """
+        editor = self.login_with_permissions(Page.PERMISSION_CODENAMES.ADD)
+        superuser = self.create_superuser(username="superuser", password="password")
+
+        page_to_copy = self.add_simple_page(
+            self.home_page,
+            title="Movable",
+            slug="movable",
+            live=False,
+            owner=editor,
+        )
+        self.add_simple_page(
+            page_to_copy,
+            title="Child 1",
+            slug="child-1",
+            owner=editor,
+        )
+        self.add_simple_page(
+            page_to_copy,
+            title="Child 2",
+            slug="child-2",
+            owner=superuser,
+        )
+        move_target = self.add_simple_page(
+            self.home_page,
+            title="Move Target",
+            slug="move-target",
+            owner=editor,
+        )
+        response = self.post(
+            page_to_copy,
+            {"destination_id": move_target.pk, "recursive": True, "keep_live": False},
+        )
+        self.assertEqual(response.status_code, 403)
+        response = self.post(
+            page_to_copy,
+            {"destination_id": move_target.pk, "recursive": False, "keep_live": False},
+        )
+        self.assertEqual(response.status_code, 201)
+
 
 class TestV3PageMove(TestV3PageActionsBase):
     # Moving a leaf, non-live page owned by the user only requires "add"
@@ -695,6 +740,47 @@ class TestV3PageRevert(TestV3PageActionsBase):
         self.assertEqual(page.get_latest_revision().as_object().title, "Original")
         self.assert_log_actions(page, ["wagtail.create", "wagtail.revert"])
 
+    def test_revert_page_locked_by_another_user_is_rejected(self):
+        self.login()
+        other_user = self.create_user(username="other", password="password")
+        page = self.add_simple_page(self.home_page, title="Original", slug="revert")
+        original_revision = page.save_revision()
+        page.title = "Changed"
+        latest_revision = page.save_revision()
+        page.locked = True
+        page.locked_by = other_user
+        page.locked_at = timezone.now()
+        page.save()
+
+        logs_since = timezone.now()
+        response = self.post(page, original_revision.pk)
+
+        self.assert_problem_response(
+            response,
+            status_code=403,
+            detail_contains="could not be saved as it is locked.",
+        )
+        page.refresh_from_db()
+        self.assertEqual(page.get_latest_revision(), latest_revision)
+        self.assert_log_actions(page, [], since=logs_since)
+
+    def test_revert_page_locked_by_self_is_allowed(self):
+        user = self.login()
+        page = self.add_simple_page(self.home_page, title="Original", slug="revert")
+        original_revision = page.save_revision()
+        page.title = "Changed"
+        page.save_revision()
+        page.locked = True
+        page.locked_by = user
+        page.locked_at = timezone.now()
+        page.save()
+
+        response = self.post(page, original_revision.pk)
+
+        self.assertEqual(response.status_code, 200)
+        page.refresh_from_db()
+        self.assertEqual(page.get_latest_revision().as_object().title, "Original")
+
     def test_unknown_page_returns_404(self):
         self.login()
         response = self.client.post(
@@ -931,6 +1017,33 @@ class TestV3PageCreateAlias(TestV3PageActionsBase):
             ],
         )
 
+    def test_create_alias_as_editor_without_descendant_edit_permission(self):
+        editor = self.login_with_permissions(
+            Page.PERMISSION_CODENAMES.ADD, Page.PERMISSION_CODENAMES.PUBLISH
+        )
+        superuser = self.create_superuser(username="superuser", password="password")
+
+        page_to_alias = self.add_simple_page(
+            self.home_page, title="Src", slug="src", live=False, owner=editor
+        )
+        self.add_simple_page(
+            page_to_alias, title="Child", slug="child", live=False, owner=superuser
+        )
+        destination = self.add_simple_page(
+            self.home_page, title="Destination", slug="destination", owner=editor
+        )
+        response = self.post(
+            page_to_alias, {"destination_id": destination.pk, "recursive": True}
+        )
+        self.assert_problem_response(response, status_code=403)
+        self.assertFalse(Page.objects.filter(alias_of=page_to_alias).exists())
+        response = self.post(
+            page_to_alias, {"destination_id": destination.pk, "recursive": False}
+        )
+        self.assertEqual(response.status_code, 201)
+        new_page = Page.objects.get(pk=response.json()["id"])
+        self.assertEqual(new_page.get_children().count(), 0)
+
 
 @override_settings(WAGTAIL_I18N_ENABLED=True)
 class TestV3PageCopyForTranslation(TestV3PageActionsBase):
@@ -1023,6 +1136,15 @@ class TestV3PageCopyForTranslation(TestV3PageActionsBase):
         new_page = Page.objects.get(pk=response.json()["id"])
         self.assertEqual(new_page.locale, self.french)
 
+    def test_copy_parents_requires_edit_permission_for_parents(self):
+        page = self.add_simple_page(self.home_page, title="Src", slug="src")
+        user = self.login_with_permissions(
+            Page.PERMISSION_CODENAMES.ADD, Page.PERMISSION_CODENAMES.CHANGE, scope=page
+        )
+        self.grant_submit_translation(user)
+        response = self.post(page, {"locale": "fr", "copy_parents": True})
+        self.assert_problem_response(response, status_code=403)
+
     def test_unknown_locale_returns_404(self):
         user = self.login_with_permissions(
             Page.PERMISSION_CODENAMES.ADD, Page.PERMISSION_CODENAMES.CHANGE
@@ -1056,3 +1178,43 @@ class TestV3PageCopyForTranslation(TestV3PageActionsBase):
             status_code=404,
             detail_contains="Internationalization is not enabled.",
         )
+
+    def test_copy_as_editor_without_descendant_edit_permission(self):
+        """
+        If a user has edit permission for a page but not for all of its descendants - which can happen
+        if they have "add" permission and own the root page but descendants are owned by other users -
+        they should only be able to copy the page itself, without its subpages.
+        """
+        editor = self.login_with_permissions(Page.PERMISSION_CODENAMES.ADD)
+        self.grant_submit_translation(editor)
+        superuser = self.create_superuser(username="superuser", password="password")
+
+        self.home_page.copy_for_translation(self.french)
+
+        page_to_copy = self.add_simple_page(
+            self.home_page,
+            title="Copiable",
+            slug="copiable",
+            live=False,
+            owner=editor,
+        )
+        self.add_simple_page(
+            page_to_copy,
+            title="Child 1",
+            slug="child-1",
+            owner=editor,
+        )
+        self.add_simple_page(
+            page_to_copy,
+            title="Child 2",
+            slug="child-2",
+            owner=superuser,
+        )
+
+        response = self.post(page_to_copy, {"locale": "fr", "recursive": True})
+        self.assert_problem_response(response, status_code=403)
+        response = self.post(page_to_copy, {"locale": "fr", "recursive": False})
+        self.assertEqual(response.status_code, 201)
+        copied_page = page_to_copy.get_translation(self.french)
+        self.assertIsNotNone(copied_page)
+        self.assertEqual(copied_page.get_children().count(), 0)

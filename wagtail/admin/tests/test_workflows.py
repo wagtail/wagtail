@@ -1663,12 +1663,12 @@ class BasePageWorkflowTests(AdminTemplateTestUtils, WagtailTestUtils, TestCase):
             workflow=self.workflow, task=self.task_2, sort_order=2
         )
 
-    def setup_object(self):
+    def setup_object(self, alternate=False):
         # Create a page
         root_page = Page.objects.get(id=2)
         self.object = SimplePage(
-            title="Hello world!",
-            slug="hello-world",
+            title="Goodbye world!" if alternate else "Hello world!",
+            slug="goodbye-world" if alternate else "hello-world",
             content="hello",
             live=False,
             has_unpublished_changes=True,
@@ -1746,16 +1746,16 @@ class BaseSnippetWorkflowTests(BasePageWorkflowTests):
     def model_name(self):
         return self.model._meta.verbose_name
 
-    def setup_object(self):
+    def setup_object(self, alternate=False):
         self.object = self.model.objects.create(
-            text="Hello world!",
+            text="Goodbye world!" if alternate else "Hello world!",
             live=False,
             has_unpublished_changes=True,
         )
         self.object_class = type(self.object)
 
         # Assign to workflow
-        WorkflowContentType.objects.create(
+        WorkflowContentType.objects.get_or_create(
             workflow=self.workflow,
             content_type=ContentType.objects.get_for_model(self.model),
         )
@@ -3295,6 +3295,24 @@ class TestApproveRejectPageWorkflow(BasePageWorkflowTests):
                 self.object.refresh_from_db()
                 self.assertFalse(self.object.live)
 
+    def test_approve_workflow_for_incorrect_object(self):
+        original_object = self.object
+
+        self.setup_object(alternate=True)
+
+        task_state = original_object.current_workflow_task_state
+
+        response = self.client.post(
+            self.get_url(
+                "workflow_action",
+                args=(self.object.pk, "approve", task_state.id),
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+        task_state.refresh_from_db()
+        self.assertEqual(task_state.status, TaskState.STATUS_IN_PROGRESS)
+
 
 class TestApproveRejectSnippetWorkflow(
     TestApproveRejectPageWorkflow, BaseSnippetWorkflowTests
@@ -3334,6 +3352,9 @@ class TestPageWorkflowReport(BasePageWorkflowTests):
     def get(self, url, params=None):
         return self.client.get(url, params)
 
+    def post_report(self, url, params=None):
+        return self.client.post(url, query_params=params)
+
     def setup_workflow_and_tasks(self):
         self.workflow = Workflow.objects.create(name="test_workflow")
         self.task_1 = GroupApprovalTask.objects.create(name="test_task_1")
@@ -3365,9 +3386,8 @@ class TestPageWorkflowReport(BasePageWorkflowTests):
             response.content,
         )
         soup = self.get_soup(response.content)
-        by_task_link = soup.select_one(
-            f"{self.header_buttons_parent_selector} .w-header-button"
-        )
+        header_buttons_parent = soup.select_one(self.header_buttons_parent_selector)
+        by_task_link = header_buttons_parent.select_one(".w-header-button")
         self.assertIsNotNone(by_task_link)
         self.assertEqual(
             by_task_link.get("href"),
@@ -3385,9 +3405,8 @@ class TestPageWorkflowReport(BasePageWorkflowTests):
             response.content,
         )
         soup = self.get_soup(response.content)
-        by_task_link = soup.select_one(
-            f"{self.header_buttons_parent_selector} .w-header-button"
-        )
+        header_buttons_parent = soup.select_one(self.header_buttons_parent_selector)
+        by_task_link = header_buttons_parent.select_one(".w-header-button")
         self.assertIsNotNone(by_task_link)
         self.assertEqual(
             by_task_link.get("href"),
@@ -3409,12 +3428,13 @@ class TestPageWorkflowReport(BasePageWorkflowTests):
         # Should render the export buttons inside the header "more" dropdown
         # with the filtered URL
         soup = self.get_soup(response.content)
-        links = soup.select(f"{self.header_buttons_parent_selector} .w-dropdown a")
+        header_buttons_parent = soup.select_one(self.header_buttons_parent_selector)
+        links = header_buttons_parent.select(".w-dropdown [data-w-action-url-value]")
         unfiltered_url = reverse(self.workflow_url_name)
         filtered_url = f"{unfiltered_url}?reviewable=true{self.extra_params}"
         self.assertEqual(len(links), 2)
         self.assertEqual(
-            [link.get("href") for link in links],
+            [link.get("data-w-action-url-value") for link in links],
             [f"{filtered_url}&export=xlsx", f"{filtered_url}&export=csv"],
         )
 
@@ -3427,9 +3447,8 @@ class TestPageWorkflowReport(BasePageWorkflowTests):
         self.assertEqual(clear_button.attrs.get("data-w-swap-reflect-value"), "true")
 
         # Should render the filter inside the drilldown component
-        inputs = soup.select(
-            f"{self.drilldown_selector} input[name='reviewable'][type='radio']"
-        )
+        drilldown = soup.select_one(self.drilldown_selector)
+        inputs = drilldown.select("input[name='reviewable'][type='radio']")
         self.assertEqual(len(inputs), 2)
         self.assertEqual(inputs[0].get("value"), "")
         self.assertIsNone(inputs[0].get("checked"))
@@ -3446,12 +3465,13 @@ class TestPageWorkflowReport(BasePageWorkflowTests):
         # Should render the export buttons inside the header "more" dropdown
         # with the filtered URL
         soup = self.get_soup(response.content)
-        links = soup.select(f"{self.header_buttons_parent_selector} .w-dropdown a")
+        header_buttons_parent = soup.select_one(self.header_buttons_parent_selector)
+        links = header_buttons_parent.select(".w-dropdown [data-w-action-url-value]")
         unfiltered_url = reverse(self.workflow_tasks_url_name)
         filtered_url = f"{unfiltered_url}?reviewable=true{self.extra_params}"
         self.assertEqual(len(links), 2)
         self.assertEqual(
-            [link.get("href") for link in links],
+            [link.get("data-w-action-url-value") for link in links],
             [f"{filtered_url}&export=xlsx", f"{filtered_url}&export=csv"],
         )
 
@@ -3464,9 +3484,8 @@ class TestPageWorkflowReport(BasePageWorkflowTests):
         self.assertEqual(clear_button.attrs.get("data-w-swap-reflect-value"), "true")
 
         # Should render the filter inside the drilldown component
-        inputs = soup.select(
-            f"{self.drilldown_selector} input[name='reviewable'][type='radio']"
-        )
+        drilldown = soup.select_one(self.drilldown_selector)
+        inputs = drilldown.select("input[name='reviewable'][type='radio']")
         self.assertEqual(len(inputs), 2)
         self.assertEqual(inputs[0].get("value"), "")
         self.assertIsNone(inputs[0].get("checked"))
@@ -3491,7 +3510,7 @@ class TestPageWorkflowReport(BasePageWorkflowTests):
     def test_workflow_report_export(self):
         for export_format in self.export_formats:
             with self.subTest(export_format=export_format):
-                response = self.get(
+                response = self.post_report(
                     reverse(self.workflow_url_name),
                     {"export": export_format},
                 )
@@ -3502,7 +3521,7 @@ class TestPageWorkflowReport(BasePageWorkflowTests):
                 self.assertIn("submitter", content)
                 self.assertIn("2020-03-31", content)
 
-                response = self.get(
+                response = self.post_report(
                     reverse(self.workflow_tasks_url_name),
                     {"export": export_format},
                 )
@@ -3515,7 +3534,7 @@ class TestPageWorkflowReport(BasePageWorkflowTests):
             with self.subTest(export_format=export_format):
                 # the moderator can review the task, so the workflow state should show up even when reports are filtered by reviewable
                 self.login(self.moderator)
-                response = self.get(
+                response = self.post_report(
                     reverse(self.workflow_url_name),
                     {"reviewable": "true", "export": export_format},
                 )
@@ -3526,7 +3545,7 @@ class TestPageWorkflowReport(BasePageWorkflowTests):
                 self.assertIn("submitter", content)
                 self.assertIn("2020-03-31", content)
 
-                response = self.get(
+                response = self.post_report(
                     reverse(self.workflow_tasks_url_name),
                     {"reviewable": "true", "export": export_format},
                 )
@@ -3536,7 +3555,7 @@ class TestPageWorkflowReport(BasePageWorkflowTests):
 
                 # the submitter cannot review the task, so the workflow state shouldn't show up when reports are filtered by reviewable
                 self.login(self.submitter)
-                response = self.get(
+                response = self.post_report(
                     reverse(self.workflow_url_name),
                     {"reviewable": "true", "export": export_format},
                 )
@@ -3546,7 +3565,7 @@ class TestPageWorkflowReport(BasePageWorkflowTests):
                 self.assertNotIn("submitter", content)
                 self.assertNotIn("2020-03-31", content)
 
-                response = self.get(
+                response = self.post_report(
                     reverse(self.workflow_tasks_url_name),
                     {"reviewable": "true", "export": export_format},
                 )

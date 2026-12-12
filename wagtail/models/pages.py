@@ -158,6 +158,7 @@ PAGE_PERMISSION_TYPES = [
     ("add", _("Add"), _("Add/edit pages you own")),
     ("bulk_delete", _("Bulk delete"), _("Delete pages with children")),
     ("change", _("Edit"), _("Edit any page")),
+    ("choose", _("Choose"), _("Choose pages")),
     ("lock", _("Lock"), _("Lock/unlock pages you've locked")),
     ("publish", _("Publish"), _("Publish any page")),
     ("unlock", _("Unlock"), _("Unlock any page")),
@@ -258,6 +259,7 @@ class PagePermissionCodenames:
     def __init__(self, model_name):
         self.ADD = f"add_{model_name}"
         self.CHANGE = f"change_{model_name}"
+        self.CHOOSE = f"choose_{model_name}"
         self.DELETE = f"delete_{model_name}"
         self.PUBLISH = f"publish_{model_name}"
         self.LOCK = f"lock_{model_name}"
@@ -2588,8 +2590,16 @@ class PagePermissionTester:
         """
         return self.can_delete(ignore_bulk=True)
 
-    def can_copy(self):
-        return self.can_edit()
+    def can_copy(self, recursive=False):
+        if not recursive:
+            return self.can_edit()
+        else:
+            if not self.user.is_active:
+                return False
+            if self.user.is_superuser:
+                return True
+            pages = self.page.get_descendants(inclusive=True).prefetch_workflow_states()
+            return all(p.permissions_for_user(self.user).can_edit() for p in pages)
 
     def can_move_to(self, destination):
         # reject the logically impossible cases first
@@ -2636,7 +2646,7 @@ class PagePermissionTester:
             return True
 
     def can_copy_to(self, destination, recursive=False):
-        if not self.can_copy():
+        if not self.can_copy(recursive=recursive):
             return False
 
         # reject the logically impossible cases first
@@ -2665,6 +2675,11 @@ class PagePermissionTester:
 
     def can_view_revisions(self):
         return not self.page_is_root
+
+    def can_choose(self):
+        if not self.user.is_active:
+            return False
+        return self.user.is_superuser or ("choose" in self.permissions)
 
 
 class PageViewRestriction(BaseViewRestriction):

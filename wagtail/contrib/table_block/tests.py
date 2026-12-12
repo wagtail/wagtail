@@ -1,14 +1,15 @@
 import json
-import unittest
 
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import translation
 
+from wagtail.admin.staticfiles import versioned_static
 from wagtail.blocks.field_block import FieldBlockAdapter
 from wagtail.contrib.table_block.blocks import DEFAULT_TABLE_OPTIONS, TableBlock
 from wagtail.test.testapp.models import TableBlockStreamPage, ValidationError
 from wagtail.test.utils import Page, WagtailTestUtils
+from wagtail.test.utils.form_data import nested_form_data, streamfield
 
 from .blocks import TableInput
 
@@ -487,6 +488,72 @@ class TestTableBlock(TestCase):
         block = TableBlock()
         self.assertIsNone(block.to_python(None))
 
+    def test_cell_renderer_rejected_in_direct_native_assignment(self):
+        value = {
+            "first_row_is_table_header": True,
+            "first_col_is_header": True,
+            "data": [
+                ["Ship", "Type", "Status"],
+                ["Galactica", "Battlestar", "Active"],
+                ["Valkyrie", "Battlestar", "Destroyed"],
+            ],
+            "cell": [
+                {
+                    "row": 1,
+                    "col": 0,
+                    "renderer": "html",
+                    "className": "htCenter",
+                    "hidden": False,
+                }
+            ],
+        }
+        root_page = Page.objects.get(id=2)
+        # Create the page instance using the native Python representation for the StreamField
+        table_block_page_instance = TableBlockStreamPage(
+            title="Ships", table=[("table", value)]
+        )
+        table_block_page = root_page.add_child(instance=table_block_page_instance)
+        table_block_page.refresh_from_db()
+
+        # Check raw_data to verify that "renderer" is genuinely removed from the saved
+        # database record, not just being filtered out while being read back
+        final_value = table_block_page.table.raw_data[0]["value"]
+        self.assertEqual(final_value["cell"][0]["className"], "htCenter")
+        self.assertNotIn("renderer", final_value["cell"][0])
+
+    def test_cell_renderer_rejected_in_direct_json_assignment(self):
+        value = {
+            "first_row_is_table_header": True,
+            "first_col_is_header": True,
+            "data": [
+                ["Ship", "Type", "Status"],
+                ["Galactica", "Battlestar", "Active"],
+                ["Valkyrie", "Battlestar", "Destroyed"],
+            ],
+            "cell": [
+                {
+                    "row": 1,
+                    "col": 0,
+                    "renderer": "html",
+                    "className": "htCenter",
+                    "hidden": False,
+                }
+            ],
+        }
+        root_page = Page.objects.get(id=2)
+        # Create the page instance using the JSON string representation for the StreamField
+        table_block_page_instance = TableBlockStreamPage(
+            title="Ships", table=json.dumps([{"type": "table", "value": value}])
+        )
+        table_block_page = root_page.add_child(instance=table_block_page_instance)
+        table_block_page.refresh_from_db()
+        # When assigning the StreamField via JSON string, no validation happens, and so
+        # the database will still contain the "renderer" key. However, to_python should strip this
+        # out when we read it back as a native Python object.
+        final_value = table_block_page.table[0].value
+        self.assertEqual(final_value["cell"][0]["className"], "htCenter")
+        self.assertNotIn("renderer", final_value["cell"][0])
+
 
 class TestTableBlockForm(WagtailTestUtils, SimpleTestCase):
     def setUp(self):
@@ -680,7 +747,6 @@ class TestTableBlockForm(WagtailTestUtils, SimpleTestCase):
         self.assertIn("Brenik", search_content)
 
 
-# TODO(telepath) replace this with a functional test
 class TestTableBlockPageEdit(WagtailTestUtils, TestCase):
     def setUp(self):
         self.value = {
@@ -703,7 +769,6 @@ class TestTableBlockPageEdit(WagtailTestUtils, TestCase):
         )
         self.user = self.login()
 
-    @unittest.expectedFailure
     def test_page_edit_page_view(self):
         """
         Test that edit page loads with saved table data and correct init function.
@@ -711,15 +776,116 @@ class TestTableBlockPageEdit(WagtailTestUtils, TestCase):
         response = self.client.get(
             reverse("wagtailadmin_pages:edit", args=(self.table_block_page.id,))
         )
-        # check page + field renders
-        self.assertContains(
-            response,
-            '<div data-contentpath="table" class="w-field w-field--char_field w-field--table_input">',
+        soup = self.get_soup(response.content)
+
+        # check that the include of table.js (which defines the telepath adapter for
+        # wagtail.contrib.typed_table_block.blocks.TypedTableBlock) is present
+        table_block_js = versioned_static("table_block/js/table.js")
+        scripts = soup.select(f"script[src='{table_block_js}']")
+        self.assertEqual(len(scripts), 1)
+
+        # Extract block value from 'table' element
+        block_elem = soup.select_one("#table[data-block]")
+        block_args = json.loads(block_elem["data-w-block-arguments-value"])
+        block_data = block_args[0]
+        table_block_data = block_data[0]
+        self.assertEqual(table_block_data["type"], "table")
+        table_block_value = table_block_data["value"]
+        self.assertEqual(table_block_value["data"][1][0], "Galactica")
+        self.assertEqual(table_block_value["data"][1][1], "Battlestar")
+
+    def test_page_edit_post(self):
+        """
+        Test that posting edited table data updates the page correctly.
+        """
+        post_data = nested_form_data(
+            {
+                "title": "Ships",
+                "slug": "ships",
+                "table": streamfield(
+                    [
+                        (
+                            "table",
+                            """
+                                {
+                                    "first_row_is_table_header": true,
+                                    "first_col_is_header": true,
+                                    "table_header_choice": "both",
+                                    "data": [
+                                        ["Ship", "Type", "Status"],
+                                        ["Garibaldi", "Battlestar", "Active"],
+                                        ["Valkyrie", "Battlestar", "Destroyed"],
+                                        ["Cylon Basestar", "Basestar", "Active"],
+                                        ["Brenik", "Small Military Vessel", "Destroyed"]
+                                    ]
+                                }
+                            """,
+                        ),
+                    ]
+                ),
+                "action-publish": "action-publish",
+            }
         )
-        # check data
-        self.assertContains(response, "Battlestar")
-        self.assertContains(response, "Galactica")
-        # check init
-        self.assertContains(response, 'initTable("table\\u002D0\\u002Dvalue"')
-        self.assertContains(response, "minSpareRows")
-        self.assertContains(response, "startRows")
+        response = self.client.post(
+            reverse("wagtailadmin_pages:edit", args=(self.table_block_page.id,)),
+            post_data,
+        )
+        self.assertEqual(response.status_code, 302)
+        self.table_block_page.refresh_from_db()
+        table_data = self.table_block_page.table[0].value
+        self.assertEqual(table_data["data"][1][0], "Garibaldi")
+
+    def test_page_edit_post_rejects_cell_renderer(self):
+        """
+        Test that the "renderer" option on cell (which would open up a potential XSS vulnerability)
+        is rejected, but "className" and "hidden" are allowed.
+        """
+        post_data = nested_form_data(
+            {
+                "title": "Ships",
+                "slug": "ships",
+                "table": streamfield(
+                    [
+                        (
+                            "table",
+                            """
+                                {
+                                    "first_row_is_table_header": true,
+                                    "first_col_is_header": true,
+                                    "table_header_choice": "both",
+                                    "data": [
+                                        ["Ship", "Type", "Status"],
+                                        ["<img src=x onerror=\\"alert(document.domain)\\">", "Battlestar", "Active"],
+                                        ["Valkyrie", "Battlestar", "Destroyed"]
+                                    ],
+                                    "cell": [
+                                        {
+                                            "row": 1,
+                                            "col": 0,
+                                            "renderer": "html",
+                                            "className": "htCenter",
+                                            "hidden": false
+                                        }
+                                    ]
+                                }
+                            """,
+                        ),
+                    ]
+                ),
+                "action-publish": "action-publish",
+            }
+        )
+        response = self.client.post(
+            reverse("wagtailadmin_pages:edit", args=(self.table_block_page.id,)),
+            post_data,
+        )
+        self.assertEqual(response.status_code, 302)
+        self.table_block_page.refresh_from_db()
+        # Check raw_data to verify that "renderer" is genuinely removed from the saved
+        # database record, not just being filtered out while being read back
+        table_data = self.table_block_page.table.raw_data[0]["value"]
+        self.assertEqual(table_data["cell"][0]["row"], 1)
+        self.assertEqual(table_data["cell"][0]["col"], 0)
+        self.assertEqual(table_data["cell"][0]["className"], "htCenter")
+        self.assertEqual(table_data["cell"][0]["hidden"], False)
+        self.assertNotIn("renderer", table_data["cell"][0])
