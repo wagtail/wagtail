@@ -225,7 +225,7 @@ class TestPublishScheduledPagesCommand(PageFixturesMixin, WagtailTestUtils, Test
                 .exclude(approved_go_live_at__isnull=True)
                 .exists()
             )
-            with self.assertNumQueries(48):
+            with self.assertNumQueries(49):
                 with self.captureOnCommitCallbacks(execute=True):
                     management.call_command("publish_scheduled_pages")
 
@@ -283,7 +283,7 @@ class TestPublishScheduledPagesCommand(PageFixturesMixin, WagtailTestUtils, Test
                 .exists()
             )
 
-            with self.assertNumQueries(48):
+            with self.assertNumQueries(49):
                 with self.captureOnCommitCallbacks(execute=True):
                     management.call_command("publish_scheduled_pages")
 
@@ -320,7 +320,7 @@ class TestPublishScheduledPagesCommand(PageFixturesMixin, WagtailTestUtils, Test
         page.title = "Goodbye world!"
         page.save_revision()
 
-        with self.assertNumQueries(48):
+        with self.assertNumQueries(49):
             with self.captureOnCommitCallbacks(execute=True):
                 management.call_command("publish_scheduled_pages")
 
@@ -423,6 +423,49 @@ class TestPublishScheduledPagesCommand(PageFixturesMixin, WagtailTestUtils, Test
         self.assertTrue(p.live)
         self.assertFalse(p.expired)
 
+    def test_go_live_clears_go_live_at(self):
+        # Once a scheduled page goes live, the schedule has been used up and must not
+        # be shown in the editor again (#13896)
+        page = SimplePage(
+            title="Hello world!",
+            slug="hello-world",
+            content="hello",
+            live=False,
+            has_unpublished_changes=True,
+            go_live_at=timezone.now() - timedelta(days=1),
+        )
+        self.root_page.add_child(instance=page)
+        page.save_revision(approved_go_live_at=timezone.now() - timedelta(days=1))
+
+        management.call_command("publish_scheduled", stdout=StringIO())
+
+        p = SimplePage.objects.get(slug="hello-world")
+        self.assertTrue(p.live)
+        self.assertIsNone(p.go_live_at)
+        self.assertIsNone(p.get_latest_revision_as_object().go_live_at)
+
+    def test_expiry_clears_expire_at(self):
+        # Once a page has expired, a past expire_at must not come back in the editor,
+        # where it fails validation with "Expiry date/time must be in the future" (#13896)
+        page = SimplePage(
+            title="Hello world!",
+            slug="hello-world",
+            content="hello",
+            live=True,
+            has_unpublished_changes=False,
+            expire_at=timezone.now() - timedelta(days=1),
+        )
+        self.root_page.add_child(instance=page)
+        page.save_revision()
+
+        management.call_command("publish_scheduled", stdout=StringIO())
+
+        p = SimplePage.objects.get(slug="hello-world")
+        self.assertFalse(p.live)
+        self.assertTrue(p.expired)
+        self.assertIsNone(p.expire_at)
+        self.assertIsNone(p.get_latest_revision_as_object().expire_at)
+
 
 @override_settings(
     CACHES={
@@ -464,7 +507,7 @@ class TestPublishScheduledCommand(PageFixturesMixin, WagtailTestUtils, TestCase)
                 .exists()
             )
 
-            with self.assertNumQueries(15):
+            with self.assertNumQueries(16):
                 with self.captureOnCommitCallbacks(execute=True):
                     management.call_command("publish_scheduled")
 
@@ -513,7 +556,7 @@ class TestPublishScheduledCommand(PageFixturesMixin, WagtailTestUtils, TestCase)
                 .exists()
             )
 
-            with self.assertNumQueries(15):
+            with self.assertNumQueries(16):
                 with self.captureOnCommitCallbacks(execute=True):
                     management.call_command("publish_scheduled")
 
@@ -543,7 +586,7 @@ class TestPublishScheduledCommand(PageFixturesMixin, WagtailTestUtils, TestCase)
         self.snippet.text = "Goodbye world!"
         self.snippet.save_revision()
 
-        with self.assertNumQueries(15):
+        with self.assertNumQueries(16):
             with self.captureOnCommitCallbacks(execute=True):
                 management.call_command("publish_scheduled")
 
@@ -597,7 +640,7 @@ class TestPublishScheduledCommand(PageFixturesMixin, WagtailTestUtils, TestCase)
             self.snippet.refresh_from_db()
             self.assertTrue(self.snippet.live)
 
-            with self.assertNumQueries(10):
+            with self.assertNumQueries(12):
                 with self.captureOnCommitCallbacks(execute=True):
                     management.call_command("publish_scheduled")
 

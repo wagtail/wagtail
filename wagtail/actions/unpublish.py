@@ -55,6 +55,13 @@ class UnpublishAction(BaseAction):
 
             if set_expired:
                 object.expired = True
+                # The expiry has happened; clear expire_at so that the editor does not
+                # show a past expiry date, which fails validation on the next save
+                object.expire_at = None
+                latest_revision = object.get_latest_revision()
+                if latest_revision and latest_revision.content.get("expire_at"):
+                    latest_revision.content["expire_at"] = None
+                    latest_revision.save(update_fields=["content"])
 
             if commit:
                 self._commit_unpublish(object)
