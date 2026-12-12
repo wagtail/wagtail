@@ -139,6 +139,13 @@ class PublishRevisionAction(BaseAction):
             object.has_unpublished_changes = not revision.is_latest_revision()
             # If object goes live clear the approved_go_live_at of all revisions
             object.revisions.update(approved_go_live_at=None)
+            # A go_live_at that has been reached is used up; clear it so that it
+            # does not come back as a schedule in the editor
+            if object.go_live_at:
+                object.go_live_at = None
+                if revision.content.get("go_live_at"):
+                    revision.content["go_live_at"] = None
+                    revision.save(update_fields=["content"])
         object.expired = False  # When a object is published it can't be expired
 
         # Set first_published_at, last_published_at and live_revision
