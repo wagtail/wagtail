@@ -126,40 +126,43 @@ def send_notification(recipient_users, notification, extra_context):
     context.update(extra_context)
 
     connection = get_default_connection()
+    sent_count = 0
 
-    with OpenedConnection(connection) as open_connection:
-        # Send emails
-        sent_count = 0
-        for recipient in email_recipients:
-            # update context with this recipient
-            context["user"] = recipient
+    try:
+        with OpenedConnection(connection) as open_connection:
+            # Send emails
+            for recipient in email_recipients:
+                # update context with this recipient
+                context["user"] = recipient
 
-            # Translate text to the recipient language settings
-            with override(recipient.wagtail_userprofile.get_preferred_language()):
-                # Get email subject and content
-                email_subject = render_to_string(template_subject, context).strip()
-                email_content = render_to_string(template_text, context).strip()
+                # Translate text to the recipient language settings
+                with override(recipient.wagtail_userprofile.get_preferred_language()):
+                    # Get email subject and content
+                    email_subject = render_to_string(template_subject, context).strip()
+                    email_content = render_to_string(template_text, context).strip()
 
-            kwargs = {}
-            if getattr(settings, "WAGTAILADMIN_NOTIFICATION_USE_HTML", False):
-                kwargs["html_message"] = render_to_string(template_html, context)
+                kwargs = {}
+                if getattr(settings, "WAGTAILADMIN_NOTIFICATION_USE_HTML", False):
+                    kwargs["html_message"] = render_to_string(template_html, context)
 
-            try:
-                # Send email
-                send_mail(
-                    email_subject,
-                    email_content,
-                    [recipient.email],
-                    connection=open_connection,
-                    **kwargs,
-                )
-                sent_count += 1
-            except Exception:
-                logger.exception(
-                    "Failed to send notification email '%s' to %s",
-                    email_subject,
-                    recipient.email,
-                )
+                try:
+                    # Send email
+                    send_mail(
+                        email_subject,
+                        email_content,
+                        [recipient.email],
+                        connection=open_connection,
+                        **kwargs,
+                    )
+                    sent_count += 1
+                except Exception:
+                    logger.exception(
+                        "Failed to send notification email '%s' to %s",
+                        email_subject,
+                        recipient.email,
+                    )
+    except (TimeoutError, ConnectionError):
+        logger.exception("Mail connection error, notification sending skipped")
 
     return sent_count == len(email_recipients)
 

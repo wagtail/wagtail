@@ -6,7 +6,7 @@ from django.core.mail import get_connection
 from django.core.mail.backends.smtp import EmailBackend as SMTPEmailBackend
 from django.test import SimpleTestCase, override_settings
 
-from wagtail.admin.mail import send_mail
+from wagtail.admin.mail import send_mail, send_notification
 
 MAILER_OPTIONS = {
     "host": "smtp.example.com",
@@ -120,3 +120,59 @@ class MailerCredentialsTests(SimpleTestCase):
 
         self.assertEqual(connections[0].username, "other-user")
         self.assertEqual(connections[0].password, "other-password")
+
+
+class SendNotificationConnectionTests(SimpleTestCase):
+    def test_connection_error_is_logged_and_returns_false(self):
+        recipient = mock.Mock(is_active=True, email="recipient@example.com")
+        profile = mock.Mock(updated_comments_notifications=True)
+        connection = mock.MagicMock()
+        connection.open.side_effect = ConnectionError("SMTP server unreachable")
+
+        with (
+            mock.patch(
+                "wagtail.admin.mail.UserProfile.get_for_user",
+                return_value=profile,
+            ),
+            mock.patch(
+                "wagtail.admin.mail.get_default_connection",
+                return_value=connection,
+            ),
+            self.assertLogs("wagtail.admin.mail", level="ERROR") as logs,
+        ):
+            result = send_notification([recipient], "updated_comments", {})
+
+        self.assertFalse(result)
+        self.assertTrue(
+            any(
+                "Mail connection error, notification sending skipped" in msg
+                for msg in logs.output
+            )
+        )
+
+    def test_timeout_error_is_logged_and_returns_false(self):
+        recipient = mock.Mock(is_active=True, email="recipient@example.com")
+        profile = mock.Mock(updated_comments_notifications=True)
+        connection = mock.MagicMock()
+        connection.open.side_effect = TimeoutError("SMTP connection timed out")
+
+        with (
+            mock.patch(
+                "wagtail.admin.mail.UserProfile.get_for_user",
+                return_value=profile,
+            ),
+            mock.patch(
+                "wagtail.admin.mail.get_default_connection",
+                return_value=connection,
+            ),
+            self.assertLogs("wagtail.admin.mail", level="ERROR") as logs,
+        ):
+            result = send_notification([recipient], "updated_comments", {})
+
+        self.assertFalse(result)
+        self.assertTrue(
+            any(
+                "Mail connection error, notification sending skipped" in msg
+                for msg in logs.output
+            )
+        )
