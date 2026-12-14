@@ -564,7 +564,7 @@ class AbstractPage(
                         component for component in path.split("/") if component
                     ]
                     request._wagtail_route_for_request = (
-                        site.root_page.localized.specific.route(
+                        site.root_page.localized_draft.specific.route(
                             request, path_components
                         )
                     )

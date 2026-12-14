@@ -199,7 +199,7 @@ class WagtailPageTestCase(WagtailTestUtils, TestCase):
 
         path_components = [component for component in path.split("/") if component]
         try:
-            page, args, kwargs = site.root_page.localized.specific.route(
+            page, args, kwargs = site.root_page.localized_draft.specific.route(
                 self.dummy_request, path_components
             )
         except Http404 as e:

@@ -840,6 +840,41 @@ class TestRoutingWithI18N(TestRouting):
                 christmas_page.get_url(request=request), "/en/events/christmas/"
             )
 
+    def test_route_for_request_with_translated_draft_root_page(self):
+        homepage = Page.objects.get(url_path="/home/")
+        fr_locale = Locale.objects.create(language_code="fr")
+
+        # Without a French translation, requests in the French locale fall back to the default root page
+        with translation.override("fr"):
+            result = Page.route_for_request(get_dummy_request(), "")
+            self.assertIsNotNone(result)
+            self.assertEqual(result.page, homepage.specific)
+
+        # Once a French root page translation exists in draft, it should 404 instead of falling back
+        fr_homepage = homepage.copy_for_translation(fr_locale)
+        self.assertFalse(fr_homepage.live)
+
+        with translation.override("fr"):
+            self.assertIsNone(Page.route_for_request(get_dummy_request(), ""))
+            self.assertIsNone(
+                Page.route_for_request(
+                    get_dummy_request(path="/events/christmas/"),
+                    "events/christmas/",
+                )
+            )
+
+        with translation.override("en"):
+            result = Page.route_for_request(get_dummy_request(), "")
+            self.assertIsNotNone(result)
+            self.assertEqual(result.page, homepage.specific)
+
+        # Once published, the French root page is routed
+        fr_homepage.save_revision().publish()
+        with translation.override("fr"):
+            result = Page.route_for_request(get_dummy_request(), "")
+            self.assertIsNotNone(result)
+            self.assertEqual(result.page, fr_homepage.specific)
+
 
 class TestServeView(PageFixturesMixin, TestCase):
     fixtures = ["test.json"]
@@ -943,6 +978,36 @@ class TestServeView(PageFixturesMixin, TestCase):
     def test_before_serve_hook(self):
         response = self.client.get("/events/", HTTP_USER_AGENT="GoogleBot")
         self.assertContains(response, "bad googlebot no cookie")
+
+    @override_settings(
+        ROOT_URLCONF="wagtail.test.urls_multilang",
+        LANGUAGE_CODE="en",
+        WAGTAIL_I18N_ENABLED=True,
+        LANGUAGES=[("en", "English"), ("fr", "French")],
+        WAGTAIL_CONTENT_LANGUAGES=[("en", "English"), ("fr", "French")],
+    )
+    def test_serve_localized_draft_root_page_returns_404(self):
+        homepage = Page.objects.get(url_path="/home/")
+        fr_locale = Locale.objects.create(language_code="fr")
+
+        # Without a French translation, /fr/ falls back to the English root page
+        response = self.client.get("/fr/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["self"], homepage.specific)
+
+        # Creating a draft translation of the root page should return 404 for /fr/ and its subpaths
+        fr_homepage = homepage.copy_for_translation(fr_locale)
+        self.assertFalse(fr_homepage.live)
+
+        self.assertEqual(self.client.get("/fr/").status_code, 404)
+        self.assertEqual(self.client.get("/fr/events/christmas/").status_code, 404)
+        self.assertEqual(self.client.get("/en/").status_code, 200)
+
+        # Publishing the French root page makes /fr/ accessible
+        fr_homepage.save_revision().publish()
+        response = self.client.get("/fr/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["self"], fr_homepage.specific)
 
 
 class TestMovePage(PageFixturesMixin, TestCase):
