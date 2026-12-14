@@ -1089,7 +1089,9 @@ class TestV3PageCopyForTranslation(TestV3PageActionsBase):
 
     def test_alias_copy_for_translation(self):
         user = self.login_with_permissions(
-            Page.PERMISSION_CODENAMES.ADD, Page.PERMISSION_CODENAMES.CHANGE
+            Page.PERMISSION_CODENAMES.ADD,
+            Page.PERMISSION_CODENAMES.CHANGE,
+            Page.PERMISSION_CODENAMES.PUBLISH,
         )
         self.grant_submit_translation(user)
         self.home_page.copy_for_translation(self.french)
@@ -1100,6 +1102,86 @@ class TestV3PageCopyForTranslation(TestV3PageActionsBase):
         self.assertEqual(response.status_code, 201)
         new_page = Page.objects.get(pk=response.json()["id"])
         self.assertEqual(new_page.alias_of_id, page.pk)
+
+    def test_alias_copy_for_translation_requires_publish_permission(self):
+        user = self.login_with_permissions(
+            Page.PERMISSION_CODENAMES.ADD, Page.PERMISSION_CODENAMES.CHANGE
+        )
+        self.grant_submit_translation(user)
+        self.home_page.copy_for_translation(self.french)
+        page = self.add_simple_page(self.home_page, title="Src", slug="src")
+
+        response = self.post(page, {"locale": "fr", "alias": True})
+
+        self.assert_problem_response(response, status_code=403)
+        self.assertFalse(Page.objects.filter(alias_of=page).exists())
+
+    def test_alias_copy_for_translation_requires_publish_permission_at_destination(
+        self,
+    ):
+        fr_home = self.home_page.copy_for_translation(self.french)
+        user = self.login_with_permissions(
+            Page.PERMISSION_CODENAMES.ADD,
+            Page.PERMISSION_CODENAMES.CHANGE,
+            Page.PERMISSION_CODENAMES.PUBLISH,
+            scope=self.home_page,
+        )
+        self.grant_submit_translation(user)
+        GroupPagePermission.objects.create(
+            group=user.groups.get(),
+            page=fr_home,
+            permission_type="add",
+        )
+        GroupPagePermission.objects.create(
+            group=user.groups.get(),
+            page=fr_home,
+            permission_type="change",
+        )
+        page = self.add_simple_page(self.home_page, title="Src", slug="src")
+
+        response = self.post(page, {"locale": "fr", "alias": True})
+
+        self.assert_problem_response(response, status_code=403)
+        self.assertFalse(Page.objects.filter(alias_of=page).exists())
+
+        GroupPagePermission.objects.create(
+            group=user.groups.get(),
+            page=fr_home,
+            permission_type="publish",
+        )
+        response = self.post(page, {"locale": "fr", "alias": True})
+        self.assertEqual(response.status_code, 201)
+
+    def test_alias_copy_for_translation_with_copy_parents_requires_publish_permission(
+        self,
+    ):
+        self.home_page.copy_for_translation(self.french)
+        section = self.add_simple_page(self.home_page, title="Section", slug="section")
+        page = self.add_simple_page(section, title="Src", slug="src")
+        user = self.login_with_permissions(
+            Page.PERMISSION_CODENAMES.ADD, Page.PERMISSION_CODENAMES.CHANGE
+        )
+        self.grant_submit_translation(user)
+
+        response = self.post(
+            page, {"locale": "fr", "alias": True, "copy_parents": True}
+        )
+
+        self.assert_problem_response(response, status_code=403)
+        self.assertFalse(Page.objects.filter(alias_of=page).exists())
+
+    def test_alias_copy_for_translation_of_root_child_requires_publish_permission(
+        self,
+    ):
+        user = self.login_with_permissions(
+            Page.PERMISSION_CODENAMES.ADD, Page.PERMISSION_CODENAMES.CHANGE
+        )
+        self.grant_submit_translation(user)
+
+        response = self.post(self.home_page, {"locale": "fr", "alias": True})
+
+        self.assert_problem_response(response, status_code=403)
+        self.assertFalse(Page.objects.filter(alias_of=self.home_page).exists())
 
     def test_missing_translated_parent_returns_422(self):
         user = self.login_with_permissions(
