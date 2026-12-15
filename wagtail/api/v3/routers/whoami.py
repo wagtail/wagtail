@@ -38,7 +38,7 @@ def whoami(request):
     return {
         "user": {
             "id": str(user.pk),
-            "username": user.get_username(),
+            "username": str(user.get_username()),
             # Fields may not exist on custom user models.
             "email": getattr(user, "email", "") or "",
             "first_name": getattr(user, "first_name", "") or "",
