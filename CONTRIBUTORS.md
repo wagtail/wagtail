@@ -1042,6 +1042,7 @@
 * Andrew Gonzalez
 * Nakul Khanna
 * Panos Dine
+* Muzaffarhusain Turak
 
 ## Translators
 
