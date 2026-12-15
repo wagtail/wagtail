@@ -92,7 +92,6 @@ def persist_key_for_block(config):
 class ContentstateConverter:
     def __init__(self, features=None):
         self.features = features
-        self.html_to_contentstate_handler = HtmlToContentStateHandler(features)
 
         exporter_config = {
             "block_map": {
