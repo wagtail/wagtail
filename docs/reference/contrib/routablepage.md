@@ -185,6 +185,10 @@ class EventPage(RoutablePageMixin, Page):
 '/events/year/2015/'
 ```
 
+### Preview modes
+
+The default preview mode renders the page's root route (`/`). Additional modes defined in {attr}`~wagtail.models.PreviewableMixin.preview_modes` use {meth}`~wagtail.models.PreviewableMixin.get_preview_template` and {meth}`~wagtail.models.PreviewableMixin.get_preview_context` to render the preview.
+
 ## The `RoutablePageMixin` class
 
 ```{eval-rst}
