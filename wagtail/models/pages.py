@@ -1745,7 +1745,7 @@ class AbstractPage(
         return cls in parent.specific_class.allowed_subpage_models()
 
     @classmethod
-    def can_create_at(cls, parent):
+    def can_create_at(cls, parent: AbstractPage) -> bool:
         """
         Checks if this page type can be created as a subpage under a parent
         page instance.
