@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.core.handlers.base import BaseHandler
 from django.core.handlers.wsgi import WSGIRequest
+from django.http import HttpRequest
 from django.http.request import validate_host
 from django.template.response import TemplateResponse
 from django.utils.cache import patch_cache_control
@@ -185,7 +186,7 @@ class PreviewableMixin:
     ]
 
     @property
-    def preview_modes(self):
+    def preview_modes(self) -> list[tuple[str, str]]:
         """
         A list of ``(internal_name, display_name)`` tuples for the modes in which
         this object can be displayed for preview/moderation purposes. Ordinarily an object
@@ -247,7 +248,7 @@ class PreviewableMixin:
         """Returns ``True`` if at least one preview mode is specified in ``preview_modes``."""
         return bool(self.preview_modes)
 
-    def serve_preview(self, request, mode_name):
+    def serve_preview(self, request: HttpRequest, mode_name: str) -> TemplateResponse:
         """
         Returns an HTTP response for use in object previews.
 
