@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.contrib.admin.utils import quote
 from django.core.exceptions import PermissionDenied
+from django.http import HttpRequest, HttpResponseBase
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
@@ -124,7 +125,9 @@ class WorkflowAction(BaseWorkflowFormView):
     """Provides a modal view to enter additional data for the specified workflow action on GET,
     or perform the specified action on POST"""
 
-    def post(self, request, *args, **kwargs):
+    def post(
+        self, request: HttpRequest, *args: object, **kwargs: object
+    ) -> HttpResponseBase:
         if self.form_class:
             form = self.form_class(self.request.POST)
             if form.is_valid():
