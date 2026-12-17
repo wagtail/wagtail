@@ -1,6 +1,5 @@
 from collections.abc import Sequence
 from io import StringIO
-from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -11,10 +10,8 @@ from django.http import HttpRequest, HttpResponseBase
 from django.http.request import validate_host
 from django.template.response import TemplateResponse
 from django.utils.cache import patch_cache_control
+from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
-
-if TYPE_CHECKING:
-    from django.utils.functional import _StrOrPromise
 
 
 class PreviewableMixin:
@@ -191,7 +188,7 @@ class PreviewableMixin:
     ]
 
     @property
-    def preview_modes(self) -> Sequence[tuple[str, "_StrOrPromise"]]:
+    def preview_modes(self) -> Sequence[tuple[str, str | Promise]]:
         """
         A list of ``(internal_name, display_name)`` tuples for the modes in which
         this object can be displayed for preview/moderation purposes. Ordinarily an object
