@@ -1046,6 +1046,7 @@
 * Dishan Sarkar
 * Anshu Raj Bisoyi
 * Harsh Dubey
+* Kevin Lopez
 
 ## Translators
 
