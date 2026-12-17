@@ -90,6 +90,9 @@ nitpick_ignore = [
     ("py:class", "wagtail.blocks.base.Block"),
     ("py:class", "wagtail.blocks.field_block.BaseChoiceBlock"),
     ("py:class", "wagtail.blocks.field_block.ChooserBlock"),
+    # The class lives in django.http.response. Django's inventory names it
+    # django.http.HttpResponse, so the return type on serve_preview does not resolve.
+    ("py:class", "django.http.response.HttpResponse"),
     # Warnings due factors other than type hints:
     ("py:class", "wagtail.documents.views.chooser.BaseDocumentChooserBlock"),
     ("py:class", "wagtail.blocks.struct_block.BaseStructBlock"),
