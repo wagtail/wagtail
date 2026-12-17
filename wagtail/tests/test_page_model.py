@@ -1327,6 +1327,38 @@ class TestLiveRevision(PageFixturesMixin, TestCase):
         self.assertEqual(new_about_us.title, "New about us")
         self.assertEqual(new_about_us.draft_title, "New about us")
 
+    def test_copy_method_without_keep_live_clears_first_published_at_in_revisions(self):
+        about_us = SimplePage.objects.get(url_path="/home/about-us/")
+        with freeze_time("2017-01-01 12:00:00"):
+            about_us.save_revision().publish()
+            about_us.refresh_from_db()
+            about_us.content = "Updated content"
+            about_us.save_revision().publish()
+
+        with freeze_time("2018-01-01 12:00:00"):
+            new_about_us = about_us.copy(
+                keep_live=False,
+                update_attrs={"title": "New about us", "slug": "new-about-us"},
+            )
+            self.assertIsNone(new_about_us.first_published_at)
+            self.assertIsNone(new_about_us.last_published_at)
+            self.assertIsNone(
+                new_about_us.get_latest_revision_as_object().first_published_at
+            )
+            for revision in new_about_us.revisions.all():
+                self.assertIsNone(revision.content.get("first_published_at"))
+                self.assertIsNone(revision.content.get("last_published_at"))
+
+            new_about_us.get_latest_revision().publish()
+            new_about_us.refresh_from_db()
+
+            expected_published_at = (
+                datetime.datetime(2018, 1, 1, 12, 0, 0, tzinfo=datetime.timezone.utc)
+                if settings.USE_TZ
+                else datetime.datetime(2018, 1, 1, 12, 0, 0)
+            )
+            self.assertEqual(new_about_us.first_published_at, expected_published_at)
+
     def test_copy_method_copies_latest_revision(self):
         about_us = SimplePage.objects.get(url_path="/home/about-us/")
 
