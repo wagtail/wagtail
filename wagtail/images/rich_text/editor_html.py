@@ -37,7 +37,7 @@ class ImageEmbedHandler:
         Image = get_image_model()
         try:
             image = Image.objects.get(id=attrs["id"])
-        except Image.DoesNotExist:
+        except (KeyError, ValueError, Image.DoesNotExist):
             return '<img alt="">'
 
         image_format = get_image_format(attrs["format"])

@@ -5,6 +5,7 @@ import {
   convertFromRaw,
   convertToRaw,
 } from 'draft-js';
+import { filterEditorState } from 'draftjs-filters';
 import { shallow } from 'enzyme';
 import React from 'react';
 
@@ -275,6 +276,76 @@ describe('onPasteLink', () => {
       0: { data: { url: 'http://a.co/' } },
       1: { data: { url: 'http://test.co/' } },
     });
+  });
+
+  it('uses a change type that triggers Draftail paste filtering', () => {
+    const input =
+      '<p>https://example.com/ <img src="https://example.com/a.png" alt="ext"></p>';
+    onPasteLink('https://example.com/ ', input, editorState, {
+      setEditorState,
+    });
+    expect(setEditorState.mock.calls[0][0].getLastChangeType()).toBe(
+      'insert-fragment',
+    );
+  });
+
+  it('pasted images without a Wagtail image id are removed by filtering', () => {
+    const input = `
+    <p><span>https://example.com/</span></p>
+    <img src="https://example.com/a.png" alt="ext">
+    <p><span>end</span></p>
+    `;
+    onPasteLink('https://example.com/\nend', input, editorState, {
+      setEditorState,
+    });
+    const pasted = setEditorState.mock.calls[0][0];
+    // Draft.js parses the external image as an IMAGE entity without an id.
+    const unfiltered = convertToRaw(pasted.getCurrentContent());
+    expect(
+      Object.values(unfiltered.entityMap).find((e) => e.type === 'IMAGE').data,
+    ).not.toHaveProperty('id');
+    // Same configuration as Wagtail's image feature (see wagtail/images/wagtail_hooks.py).
+    const filtered = filterEditorState(
+      {
+        blocks: [],
+        styles: [],
+        entities: [
+          {
+            type: 'IMAGE',
+            attributes: ['id', 'src', 'alt', 'format'],
+            allowlist: { id: true },
+          },
+          { type: 'LINK', attributes: ['url', 'id', 'parentId'] },
+        ],
+        maxNesting: 1,
+        whitespacedCharacters: [],
+      },
+      pasted,
+    );
+    const raw = convertToRaw(filtered.getCurrentContent());
+    expect(raw.blocks.map((block) => block.type)).not.toContain('atomic');
+    expect(Object.values(raw.entityMap).map((entity) => entity.type)).toEqual([
+      'LINK',
+    ]);
+  });
+
+  it('leaves content copied from a Draftail editor to Draftail', () => {
+    const html = `<div data-draftjs-conductor-fragment="{}"><p>https://example.com/</p><img src="/media/a.png"></div>`;
+    expect(
+      onPasteLink('https://example.com/ ', html, editorState, {
+        setEditorState,
+      }),
+    ).toBe('not-handled');
+    expect(setEditorState).not.toHaveBeenCalled();
+  });
+
+  it('still links a single URL copied from a Draftail editor', () => {
+    const html = `<div data-draftjs-conductor-fragment="{}"><p>https://example.com/</p></div>`;
+    expect(
+      onPasteLink('https://example.com/', html, editorState, {
+        setEditorState,
+      }),
+    ).toBe('handled');
   });
 
   it('skips linking punctuation chars', () => {

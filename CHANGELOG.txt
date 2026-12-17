@@ -16,6 +16,7 @@ Changelog
  * Fix: Prevent race condition in `ContentstateConverter` (Joey Jurjens)
  * Fix: Fix API v3 `whoami` endpoint failing for users with a non-string username (Muzaffarhusain Turak)
  * Fix: Prevent formula injection in XLSX export headings (Dishan Sarkar)
+ * Fix: Prevent pasted external images from breaking rich text fields, and allow editing content affected by this issue (Fabien Le Frapper)
  * Docs: Add documentation for deploying with Docker (Anshu Raj Bisoyi)
  * Docs: Add guidelines on bug reports found through automated scanning (Matt Westcott)
  * Docs: Document behaviour of `WAGTAILSIMPLETRANSLATION_SYNC_PAGE_TREE` under limited permissions (Matt Westcott)
