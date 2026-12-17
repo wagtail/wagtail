@@ -1045,6 +1045,7 @@
 * Muzaffarhusain Turak
 * Dishan Sarkar
 * Anshu Raj Bisoyi
+* Harsh Dubey
 
 ## Translators
 

@@ -19,6 +19,7 @@ Changelog
  * Docs: Add documentation for deploying with Docker (Anshu Raj Bisoyi)
  * Docs: Add guidelines on bug reports found through automated scanning (Matt Westcott)
  * Docs: Document behaviour of `WAGTAILSIMPLETRANSLATION_SYNC_PAGE_TREE` under limited permissions (Matt Westcott)
+ * Docs: Fix example code for `SlugInput` formatter argument (Harsh Dubey)
  * Maintenance: Ignore `cached_property` deprecation in project template tests on Django 6.2+ (Sage Abdullah)
  * Maintenance: Remove jQuery usage in the privacy switch (Naman Khandelwal, Sage Abdullah)
  * Maintenance: Migrate `FilteredSelect` widget from jQuery to Stimulus `RulesController` (`w-rules`) (LB (Ben) Johnston)
