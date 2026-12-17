@@ -183,8 +183,18 @@ const insertContentWithLinks = (editorState, htmlOrText) => {
     selection,
     blockMap.merge(blocks),
   );
-  return EditorState.push(editorState, content, 'insert-characters');
+  // Use the `insert-fragment` change type so Draftail filters the pasted content
+  // like any other paste, according to the editor's enabled features.
+  // This drops unsupported formatting, and entities that Wagtail cannot store,
+  // such as images that are not from the Wagtail image library.
+  return EditorState.push(editorState, content, 'insert-fragment');
 };
+
+/**
+ * Attribute set by draftjs-conductor on content copied from a Draftail editor.
+ * See https://github.com/thibaudcolas/draftjs-conductor.
+ */
+const DRAFTJS_CONDUCTOR_FRAGMENT_ATTR = 'data-draftjs-conductor-fragment';
 
 export const onPasteLink = (text, html, editorState, { setEditorState }) => {
   const url = getValidLinkURL(text);
@@ -192,6 +202,13 @@ export const onPasteLink = (text, html, editorState, { setEditorState }) => {
   if (url) {
     setEditorState(insertSingleLink(editorState, text, url));
     return 'handled';
+  }
+
+  // Content copied from a Draftail editor holds a lossless copy of the editor's
+  // content (including Wagtail images, documents, page links), which Draftail
+  // handles itself. Parsing its HTML instead would lose that data.
+  if (html && html.includes(DRAFTJS_CONDUCTOR_FRAGMENT_ATTR)) {
+    return 'not-handled';
   }
 
   if (new RegExp(linkPatternSource, 'gi').test(text)) {

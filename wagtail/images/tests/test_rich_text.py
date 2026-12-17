@@ -51,6 +51,12 @@ class TestEditorHtmlImageEmbedHandler(WagtailTestUtils, TestCase):
             EditorHtmlImageEmbedHandler.expand_db_attributes({"id": 0}), '<img alt="">'
         )
 
+    def test_expand_db_attributes_for_editor_without_id(self):
+        self.assertEqual(
+            EditorHtmlImageEmbedHandler.expand_db_attributes({"format": "left"}),
+            '<img alt="">',
+        )
+
     def test_expand_db_attributes_for_editor_escapes_alt_text(self):
         Image.objects.create(id=1, title="Test", file=get_test_image_file())
         result = EditorHtmlImageEmbedHandler.expand_db_attributes(
@@ -141,6 +147,16 @@ class TestExtractReferencesWithImage(WagtailTestUtils, TestCase):
                 )
             ),
             [(Image, "52", "", "")],
+        )
+
+    def test_extract_references_without_id(self):
+        self.assertEqual(
+            list(
+                RichTextField().extract_references(
+                    '<embed alt="Olivia Ava" embedtype="image" format="left"/>'
+                )
+            ),
+            [],
         )
 
 

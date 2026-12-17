@@ -1869,8 +1869,130 @@ class TestHtmlToContentState(PageFixturesMixin, TestCase):
         self.assertEqual([block["text"] for block in first["blocks"]], ["one two"])
         self.assertEqual([block["text"] for block in second["blocks"]], ["three"])
 
+    def test_image_embed_without_id_is_skipped(self):
+        # Image embeds without an id do not reference a Wagtail image
+        # (for example, pasted external images saved by older versions).
+        converter = ContentstateConverter(features=["image"])
+        result = json.loads(
+            converter.from_database_format(
+                """
+            <p>before</p>
+            <embed embedtype="image" alt="external image" format="left" />
+            <embed embedtype="image" alt="empty id" id="" format="left" />
+            <p>after</p>
+            """
+            )
+        )
+        self.assertContentStateEqual(
+            result,
+            {
+                "blocks": [
+                    {
+                        "key": "00000",
+                        "inlineStyleRanges": [],
+                        "entityRanges": [],
+                        "depth": 0,
+                        "text": "before",
+                        "type": "unstyled",
+                    },
+                    {
+                        "key": "00000",
+                        "inlineStyleRanges": [],
+                        "entityRanges": [],
+                        "depth": 0,
+                        "text": "after",
+                        "type": "unstyled",
+                    },
+                ],
+                "entityMap": {},
+            },
+        )
+
+    def test_image_embed_without_id_inside_paragraph_is_skipped(self):
+        converter = ContentstateConverter(features=["image", "link"])
+        result = json.loads(
+            converter.from_database_format(
+                '<p>before <a href="https://wagtail.org">link</a>'
+                '<embed embedtype="image" alt="external image" format="left" />'
+                " after</p>"
+            )
+        )
+        self.assertContentStateEqual(
+            result,
+            {
+                "blocks": [
+                    {
+                        "key": "00000",
+                        "inlineStyleRanges": [],
+                        "entityRanges": [{"key": 0, "offset": 7, "length": 4}],
+                        "depth": 0,
+                        "text": "before link after",
+                        "type": "unstyled",
+                    },
+                ],
+                "entityMap": {
+                    "0": {
+                        "mutability": "MUTABLE",
+                        "type": "LINK",
+                        "data": {"url": "https://wagtail.org"},
+                    }
+                },
+            },
+        )
+
+    def test_image_embed_with_invalid_id(self):
+        converter = ContentstateConverter(features=["image"])
+        result = json.loads(
+            converter.from_database_format(
+                '<embed embedtype="image" alt="an image" id="abc" format="left" />'
+            )
+        )
+        self.assertEqual(
+            result["entityMap"]["0"]["data"],
+            {"id": "abc", "src": "", "alt": "an image", "format": "left"},
+        )
+
 
 class TestContentStateToHtml(TestCase):
+    def test_image_without_id_is_not_stored(self):
+        # Images without an id are not from the Wagtail image library
+        # (for example, external images pasted into the editor).
+        converter = ContentstateConverter(features=["image"])
+        contentstate_json = json.dumps(
+            {
+                "entityMap": {
+                    "0": {
+                        "mutability": "IMMUTABLE",
+                        "type": "IMAGE",
+                        "data": {
+                            "src": "https://example.com/image.png",
+                            "alt": "external image",
+                        },
+                    }
+                },
+                "blocks": [
+                    {
+                        "inlineStyleRanges": [],
+                        "text": "before",
+                        "depth": 0,
+                        "type": "unstyled",
+                        "key": "00000",
+                        "entityRanges": [],
+                    },
+                    {
+                        "inlineStyleRanges": [],
+                        "text": " ",
+                        "depth": 0,
+                        "type": "atomic",
+                        "key": "00001",
+                        "entityRanges": [{"offset": 0, "length": 1, "key": 0}],
+                    },
+                ],
+            }
+        )
+        result = converter.to_database_format(contentstate_json)
+        self.assertEqual(result, '<p data-block-key="00000">before</p>')
+
     def test_external_link(self):
         converter = ContentstateConverter(features=["link"])
         contentstate_json = json.dumps(

@@ -19,6 +19,11 @@ def image_entity(props):
     <embed alt="Right-aligned image" embedtype="image" format="right" id="1"/>
     when converting from contentstate data
     """
+    if not props.get("id"):
+        # An image without an id is not from the Wagtail image library (for example,
+        # an external image pasted into the editor). It cannot be stored as an embed.
+        return None
+
     return DOM.create_element(
         "embed",
         {
@@ -36,6 +41,14 @@ class ImageElementHandler(AtomicBlockEntityElementHandler):
     to contentstate
     """
 
+    def handle_starttag(self, name, attrs, state, contentstate):
+        if not dict(attrs).get("id"):
+            # Skip image embeds without an id, which cannot reference an image.
+            # Older versions could store those when pasting external images.
+            return
+
+        super().handle_starttag(name, attrs, state, contentstate)
+
     def create_entity(self, name, attrs, state, contentstate):
         Image = get_image_model()
         try:
@@ -43,7 +56,7 @@ class ImageElementHandler(AtomicBlockEntityElementHandler):
             image_format = get_image_format(attrs["format"])
             rendition = get_rendition_or_not_found(image, image_format.filter_spec)
             src = rendition.url
-        except Image.DoesNotExist:
+        except (Image.DoesNotExist, ValueError):
             src = ""
 
         return Entity(

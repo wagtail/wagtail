@@ -5390,3 +5390,42 @@ class TestPublishUnpublishPublish(WagtailTestUtils, TestCase):
             self.page.advert_placements.all().values_list("colour", flat=True),
             ["Red"],
         )
+
+
+class TestPageEditWithImageEmbedWithoutId(WagtailTestUtils, TestCase):
+    """
+    Image embeds without an id (e.g. external images pasted into rich text and
+    saved by older versions) must not prevent the page from being edited.
+    """
+
+    def setUp(self):
+        self.root_page = Page.objects.get(id=2)
+        self.page = StreamPage(
+            title="Page with image embed without id",
+            slug="image-embed-without-id",
+            body=json.dumps(
+                [
+                    {
+                        "id": "abc123",
+                        "type": "rich_text",
+                        "value": (
+                            "<p>before</p>"
+                            '<embed embedtype="image" alt="xyz-image-without-id" format="left" />'
+                            "<p>after</p>"
+                        ),
+                    }
+                ]
+            ),
+        )
+        self.root_page.add_child(instance=self.page)
+        self.page.save_revision().publish()
+        self.login()
+
+    def test_edit_page(self):
+        response = self.client.get(
+            reverse("wagtailadmin_pages:edit", args=(self.page.id,))
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "before")
+        self.assertContains(response, "after")
+        self.assertNotContains(response, "xyz-image-without-id")
