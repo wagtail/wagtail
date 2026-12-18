@@ -467,3 +467,45 @@ class TestBulkPublishIncludingDescendants(WagtailTestUtils, TestCase):
                 ),
             ],
         )
+
+    def test_publish_include_children_skips_descendants_of_invalid_selected_page(self):
+        failing_page = self.pages_to_be_published[1]
+        failing_page.content = ""
+        failing_page.save_revision(clean=False)
+
+        response = self.client.post(self.url, {"include_descendants": "on"})
+
+        self.assertEqual(response.status_code, 302)
+
+        self.assertFalse(Page.objects.get(id=failing_page.id).live)
+        for page in self.pages_to_be_published:
+            if page != failing_page:
+                self.assertTrue(Page.objects.get(id=page.id).live)
+        for parent_page, grandchildren in self.grandchildren_pages.items():
+            for grandchild in grandchildren:
+                self.assertIs(
+                    Page.objects.get(id=grandchild.id).live,
+                    parent_page != failing_page,
+                )
+
+    def test_publish_include_children_skips_descendants_of_invalid_descendant(self):
+        failing_page, sibling_page = self.grandchildren_pages[
+            self.pages_to_be_published[1]
+        ][:2]
+        failing_page.content = ""
+        failing_page.save_revision(clean=False)
+        great_grandchild_page = SimplePage(
+            title="Hello world!-e",
+            slug="hello-world-e",
+            content="Hello great-grandchild e!",
+            live=False,
+        )
+        failing_page.add_child(instance=great_grandchild_page)
+
+        response = self.client.post(self.url, {"include_descendants": "on"})
+
+        self.assertEqual(response.status_code, 302)
+
+        self.assertFalse(Page.objects.get(id=failing_page.id).live)
+        self.assertFalse(Page.objects.get(id=great_grandchild_page.id).live)
+        self.assertTrue(Page.objects.get(id=sibling_page.id).live)

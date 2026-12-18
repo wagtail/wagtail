@@ -64,6 +64,7 @@ class PublishBulkAction(PageBulkAction):
             num_parent_objects += 1
 
             if include_descendants:
+                failed_page = None
                 for draft_descendant_page in (
                     page.get_descendants()
                     .not_live()
@@ -71,6 +72,10 @@ class PublishBulkAction(PageBulkAction):
                     .specific()
                     .iterator()
                 ):
+                    if failed_page and draft_descendant_page.is_descendant_of(
+                        failed_page
+                    ):
+                        continue
                     if (
                         user is None
                         or draft_descendant_page.permissions_for_user(
@@ -81,6 +86,7 @@ class PublishBulkAction(PageBulkAction):
                             num_child_objects += 1
                         else:
                             num_failed_objects += 1
+                            failed_page = draft_descendant_page
 
         if num_failed_objects and request is not None:
             messages.error(
