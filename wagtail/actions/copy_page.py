@@ -192,6 +192,11 @@ class CopyPageAction(BaseAction):
             # written to revisions. Any field in exclude_fields that is found in the revision data
             # will be replaced with the corresponding field from here.
             page_copy_data = page_copy.serializable_data()
+            revision_fields_to_sync = (
+                exclude_fields
+                if self.keep_live
+                else [*exclude_fields, "first_published_at", "last_published_at"]
+            )
 
             for revision in page.revisions.all().iterator(
                 chunk_size=self.revision_copy_chunk_size
@@ -235,7 +240,7 @@ class CopyPageAction(BaseAction):
                                 )
                             )
 
-                for field_name in exclude_fields:
+                for field_name in revision_fields_to_sync:
                     if field_name in revision_content:
                         revision_content[field_name] = page_copy_data.get(field_name)
 
