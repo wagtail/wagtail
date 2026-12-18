@@ -257,14 +257,6 @@ class EditView(generic.EditView):
         kwargs["user"] = self.request.user
         return kwargs
 
-    def get_object(self, queryset=None):
-        obj = super().get_object(queryset)
-        if not self.permission_policy.user_has_permission_for_instance(
-            self.request.user, "change", obj
-        ):
-            raise PermissionDenied
-        return obj
-
     def get_success_message(self):
         return _("Image '%(image_title)s' updated.") % {
             "image_title": self.object.title

@@ -247,6 +247,7 @@ class SearchTestModelViewSet(ModelViewSet):
     model = SearchTestModel
     search_fields = ["title", "body"]
     form_fields = ["title", "body"]
+    inspect_view_enabled = True
 
 
 class FeatureCompleteToyIndexView(IndexView):

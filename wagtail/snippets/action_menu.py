@@ -14,7 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from wagtail import hooks
 from wagtail.admin.ui.components import Component
 from wagtail.models import DraftStateMixin, LockableMixin, WorkflowMixin
-from wagtail.snippets.permissions import get_permission_name
+from wagtail.permissions import policy_registry
 
 
 class ActionMenuItem(Component):
@@ -44,6 +44,14 @@ class ActionMenuItem(Component):
             'instance' (if view = 'edit') = the snippet being edited
         """
         return not context.get("locked_for_user")
+
+    def user_has_permission(self, context, action):
+        policy = policy_registry.get_by_type(context["model"])
+        user = context["request"].user
+        instance = context.get("instance")
+        if instance is None:
+            return policy.user_has_permission(user, action)
+        return policy.user_has_permission_for_instance(user, action, instance)
 
     def get_context_data(self, parent_context):
         """Defines context for the template, overridable to use more data"""
@@ -82,8 +90,7 @@ class PublishMenuItem(ActionMenuItem):
     template_name = "wagtailsnippets/snippets/action_menu/publish.html"
 
     def is_shown(self, context):
-        publish_permission = get_permission_name("publish", context["model"])
-        return context["request"].user.has_perm(publish_permission) and not context.get(
+        return self.user_has_permission(context, "publish") and not context.get(
             "locked_for_user"
         )
 
@@ -213,8 +220,7 @@ class UnpublishMenuItem(ActionMenuItem):
         if context.get("locked_for_user"):
             return False
         if context["view"] == "edit" and context["instance"].live:
-            publish_permission = get_permission_name("publish", context["model"])
-            return context["request"].user.has_perm(publish_permission)
+            return self.user_has_permission(context, "publish")
         return False
 
     def get_url(self, context):

@@ -39,12 +39,12 @@ def get_workflow_enabled_models():
 
 
 def get_editable_models(user):
-    from wagtail.snippets.permissions import get_permission_name
+    from wagtail.permissions import policy_registry
 
     return [
         model
         for model in get_snippet_models()
-        if user.has_perm(get_permission_name("change", model))
+        if policy_registry.get_by_type(model).user_has_permission(user, "change")
     ]
 
 
