@@ -5,6 +5,7 @@ Changelog
 ~~~~~~~~~~~~~~~~
 
  * Fix: Prevent crash when combining a search term with the usage count filter in image and document listings (Daniel Srb)
+ * Fix: Prevent crash when bulk publishing pages that fail validation (Alexei Izmailov, Sage Abdullah)
 
 
 7.4.5 (07.12.2026)
