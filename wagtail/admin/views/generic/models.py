@@ -788,6 +788,11 @@ class CreateView(
 
 
 class CopyViewMixin:
+    # The instance we're committing is a new one being created, so do not use
+    # it for permission checks. Instance-specific permission checks for the
+    # source object is handled separately.
+    instance_for_permission = None
+
     def get_object(self, queryset=None):
         obj = get_object_or_404(
             self.model, pk=unquote(str(self.kwargs[self.pk_url_kwarg]))

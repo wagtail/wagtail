@@ -1854,6 +1854,44 @@ class TestCustomPermissionPolicy(BaseSnippetViewSetTests):
         response = self.client.get(self.get_url("edit", args=(quote(self.object.pk),)))
         self.assertRedirects(response, reverse("wagtailadmin_home"))
 
+    def test_instance_views_not_allowed_for_restricted_instance(self):
+        editor = self.create_user("editor", password="password")
+        editor.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="wagtailadmin", codename="access_admin"
+            ),
+            *Permission.objects.filter(
+                content_type=ContentType.objects.get_for_model(self.model)
+            ),
+        )
+        self.login(editor)
+        self.object.text = "[RESTRICTED] Hello World"
+        self.object.save()
+        revision_1 = self.object.save_revision()
+        revision_1.publish()
+        revision_2 = self.object.save_revision()
+        pk = quote(self.object.pk)
+        views = [
+            ("get", "edit", [pk]),
+            ("get", "delete", [pk]),
+            ("get", "inspect", [pk]),
+            ("get", "history", [pk]),
+            ("get", "usage", [pk]),
+            ("get", "unpublish", [pk]),
+            ("get", "workflow_history", [pk]),
+            ("get", "preview_on_edit", [pk]),
+            ("get", "revisions_view", [pk, revision_1.id]),
+            ("get", "revisions_revert", [pk, revision_1.id]),
+            ("get", "revisions_compare", [pk, revision_1.id, revision_2.id]),
+            ("get", "revisions_unschedule", [pk, revision_2.id]),
+            ("post", "lock", [pk]),
+            ("post", "unlock", [pk]),
+        ]
+        for method, view_name, args in views:
+            with self.subTest(view_name=view_name):
+                response = getattr(self.client, method)(self.get_url(view_name, args))
+                self.assertRedirects(response, reverse("wagtailadmin_home"))
+
     def test_registered_policy(self):
         permission_policy = policy_registry.get_by_type(self.model)
         self.assertIsInstance(permission_policy, FullFeaturedPermissionPolicy)

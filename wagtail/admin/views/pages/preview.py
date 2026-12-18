@@ -30,6 +30,8 @@ class ViewDraftView(View):
 
 
 class PreviewOnEditView(GenericPreviewOnEdit):
+    instance_for_permission = None
+
     def get_object(self):
         page = get_object_or_404(
             Page.objects.select_related("latest_revision"),
