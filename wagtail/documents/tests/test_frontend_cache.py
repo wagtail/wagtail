@@ -19,6 +19,8 @@ class DocumentCacheInvalidationTestCase(PageFixturesMixin, TestCase):
 
     def setUp(self):
         self.document = get_document_model().objects.get(id=1)
+        self.document.file = ContentFile("Content", name="example.txt")
+        self.document.save()
         DummyBackend.reset()
 
     def get_expected_urls(self, document):

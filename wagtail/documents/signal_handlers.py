@@ -18,6 +18,9 @@ def post_delete_file_cleanup(instance, **kwargs):
 def purge_document_from_cache(document):
     from wagtail.contrib.frontend_cache.utils import purge_urls_from_cache
 
+    if not document.file:
+        return
+
     urls = {document.file.url}
 
     urls.update(
@@ -35,6 +38,8 @@ def purge_collection_documents_from_cache(collection):
     root_urls = {path.root_url.removesuffix("/") for path in Site.get_site_root_paths()}
 
     for document in get_document_model().objects.filter(collection=collection):
+        if not document.file:
+            continue
         urls.update(root_url + document.url for root_url in root_urls)
         urls.add(document.file.url)
 
@@ -42,7 +47,7 @@ def purge_collection_documents_from_cache(collection):
 
 
 def purge_replaced_document_file_from_cache(instance, raw, **kwargs):
-    if raw or instance._state.adding or instance.pk is None:
+    if raw or instance._state.adding or instance.pk is None or not instance.file:
         return
     update_fields = kwargs.get("update_fields")
     if update_fields and "file" not in update_fields:
