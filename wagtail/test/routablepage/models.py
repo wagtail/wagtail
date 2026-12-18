@@ -95,6 +95,13 @@ class RoutablePageTest(RoutablePageMixin, Page):
 
 
 class RoutablePageWithOverriddenIndexRouteTest(RoutablePageMixin, Page):
+    preview_modes = [("index", "Index"), ("alternate", "Alternate")]
+
     @route(r"^$")
     def main(self, request):
         return HttpResponse("OVERRIDDEN INDEX ROUTE")
+
+    def get_preview_template(self, request, mode_name):
+        if mode_name == "alternate":
+            return "routablepagetests/routable_page_test_alternate.html"
+        return super().get_preview_template(request, mode_name)

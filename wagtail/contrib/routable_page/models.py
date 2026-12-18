@@ -214,6 +214,12 @@ class RoutablePageMixin:
         return TemplateResponse(request, template, context)
 
     def serve_preview(self, request, mode_name):
+        if (
+            mode_name in dict(self.preview_modes)
+            and mode_name != self.default_preview_mode
+        ):
+            return super().serve_preview(request, mode_name)
+
         view, args, kwargs = self.resolve_subpage("/")
         return view(request, *args, **kwargs)
 

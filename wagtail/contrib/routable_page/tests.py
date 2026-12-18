@@ -180,6 +180,19 @@ class TestRoutablePage(TestCase):
         self.assertContains(response, "OVERRIDDEN INDEX ROUTE")
         self.assertNotContains(response, "DEFAULT PAGE TEMPLATE")
 
+    def test_preview_modes_with_overridden_index_route(self):
+        page = self.home_page.add_child(
+            instance=RoutablePageWithOverriddenIndexRouteTest(title="Routable Page")
+        )
+        for mode, expected_content in (
+            (None, "OVERRIDDEN INDEX ROUTE"),
+            ("index", "OVERRIDDEN INDEX ROUTE"),
+            ("alternate", "ALTERNATE PAGE TEMPLATE"),
+        ):
+            with self.subTest(mode=mode):
+                response = page.make_preview_request(preview_mode=mode)
+                self.assertContains(response, expected_content)
+
     def test_get_archive_by_year_view(self):
         response = self.client.get(self.routable_page.url + "archive/year/2014/")
 
