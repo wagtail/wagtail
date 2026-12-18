@@ -6,6 +6,7 @@ from django.urls import reverse
 
 from wagtail.api.v3.api import api
 from wagtail.api.v3.tests.base import TestV3Base
+from wagtail.rich_text import RichText
 from wagtail.test.testapp.models import (
     CustomRichBlockFieldPage,
     DefaultRichBlockFieldPage,
@@ -518,6 +519,23 @@ class TestV3RichTextMarkdown(TestV3RichTextWrite):
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("## ", response.json()["body"])
         self.assertIn("Title", response.json()["body"])
+
+    def test_block_output_uses_block_features(self):
+        # Same as test_output_uses_field_features, for a RichTextBlock: the
+        # "rich_text_limited" block declares features ["quotation", "embed"],
+        # so h2 is not among them and must not appear as `## ` in markdown.
+        page = self.publish_detail_page(
+            model=CustomRichBlockFieldPage,
+            body=[("rich_text_limited", RichText("<h2>Title</h2>"))],
+        )
+        response = self.client.get(
+            reverse("wagtailapi_v3:detail_page", kwargs={"page_id": page.pk})
+            + "?rich_text_format=markdown"
+        )
+        self.assertEqual(response.status_code, 200)
+        value = response.json()["body"][0]["value"]
+        self.assertNotIn("## ", value)
+        self.assertIn("Title", value)
 
     def test_openapi_lists_new_formats(self):
         # DjangoJSONEncoder handles the lazy translation strings in descriptions.

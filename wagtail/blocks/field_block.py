@@ -790,7 +790,9 @@ class RichTextBlock(FieldBlock):
         if request := (context and context.get("request")):
             rich_text_format = request.GET.get("rich_text_format")
         rich_text_format = APIRichText.resolve_format(rich_text_format)
-        return APIRichText.serialize(value.source, format=rich_text_format)
+        return APIRichText.serialize(
+            value.source, format=rich_text_format, features=self.features
+        )
 
     def normalize(self, value):
         if isinstance(value, RichText):
