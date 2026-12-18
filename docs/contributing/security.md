@@ -7,33 +7,63 @@ Ensure you are viewing our [latest security policy](https://docs.wagtail.org/en/
 ```
 
 ```{note}
-Please report security issues **only** to [security@wagtail.org](mailto:security@wagtail.org).
+Please report security issues to [security@wagtail.org](mailto:security@wagtail.org) and not any other email. Alternatively, a reporter may submit the report [directly on GitHub](https://github.com/wagtail/wagtail/issues) if the severity is deemed less than HIGH, based on the criteria set out below.
 ```
 
-Most normal bugs in Wagtail are reported as [GitHub issues](https://github.com/wagtail/wagtail/issues), but due to the sensitive nature of security issues, we ask that they not be publicly reported in this fashion.
-
-Instead, if you believe you've found something in Wagtail which has security implications, please send a description of the issue via email to <security@wagtail.org>.
+If you believe you've found something in Wagtail which has security implications, we would like to hear about it. For HIGH severity issues as described below - where there would be a risk of widespread harm if the vulnerability were made public before a patch is available - please send a description of the issue via email to <security@wagtail.org>.
 Mail sent to that address reaches a subset of the core team, who can forward security issues to other core team members for broader discussion if needed.
 
-Once you've submitted an issue via email, you should receive an acknowledgment from a member of the security team within 48 hours, and depending on the action to be taken, you may receive further followup emails.
+MEDIUM and LOW severity issues should preferably be opened as [public GitHub issues](https://github.com/wagtail/wagtail/issues), unless there is a strong reason for them to be handled privately. If you are unsure of the issue's severity level, please send a description of the issue via email to <security@wagtail.org> so that the security team can triage it appropriately.
 
-This information can also be found in our [security.txt](https://wagtail.org/.well-known/security.txt).
+Django security issues should be reported directly to the Django Project, following [Django's security policies](inv:django#internals/security).
 
-Django security issues should be reported directly to the Django Project, following [Django's security policies](inv:django#internals/security) (upon which Wagtail's own policies are based).
+## Severity levels
 
-## Early notification
+HIGH severity vulnerabilities include:
 
-Approximately 1 week before the public disclosure of a security vulnerability, we publish an announcement to the [Security Announcements](https://github.com/wagtail/wagtail/discussions/categories/security-announcements) discussion category. On the day of disclosure, we will post a message to the same category with details of the vulnerability and the release notes for the newly-released version(s). You can subscribe to the Security Announcements using its [RSS Feed](https://github.com/wagtail/wagtail/discussions/categories/security-announcements.atom).
+- Remote code execution
+- SQL injection
+- Any other attacks that could lead to privilege escalation without any user interaction; either an unprivileged site visitor gaining access to the Wagtail admin interface, or from a user with existing admin access gaining administrator/superuser status
+- Exposure of sensitive data to unprivileged site visitors
+- Cross site scripting (XSS) by an unprivileged site visitor
+- Loss of integrity (such as unauthorized modification of website content) initiated by an unprivileged site visitor
 
-If a reported issue is believed to be particularly time-sensitive – due to a known exploit in the wild, for example – the time between advance notification and public disclosure may be shortened considerably.
+MODERATE severity vulnerabilities include:
+
+- Cross site scripting (XSS) by a user with access to the Wagtail admin interface
+- Cross site request forgery (CSRF)
+- Broken authentication (such as an editor-level user being able to make changes outside the scope of their permissions)
+
+LOW severity vulnerabilities include:
+
+- Denial-of-service attacks
+- Exposure of sensitive data to users with access to the Wagtail admin interface
+- Issues requiring an uncommon configuration
+
+The Wagtail security team will retain the authority to adjust severity levels based on the specific characteristics, context, and potential real-world impact of individual vulnerabilities. For example, a denial-of-service vulnerability that is exploitable by unauthenticated attackers on default Wagtail configurations, causing severe performance degradation or service unavailability, may be elevated to Moderate.
+
+(how-security-reports-are-handled)=
+## How reports are handled
+
+Once you've submitted an issue via email, you should receive an acknowledgment from a member of the security team within 48 hours, and depending on the action to be taken, you may receive further followup emails. If the security team determines the severity to be MODERATE or LOW, they will open an issue on GitHub where it can be worked on collaboratively in public. HIGH severity issues will be handled privately through GitHub's security advisory feature, in collaboration with the reporter.
+
+There is no fixed period of time by which a confirmed security issue will be resolved, as this is dependent on the issue; however, it will be a priority of the Wagtail team to issue a security release as soon as possible.
+
+Where a security release contains one or more HIGH severity fixes, we will publish an announcement to the [Security Announcements](https://github.com/wagtail/wagtail/discussions/categories/security-announcements) channel and [Wagtail Slack](https://wagtail.org/slack/) approximately 1 week before the release, to allow site administrators to plan to upgrade promptly. If a reported issue is believed to be particularly time-sensitive – due to a known exploit in the wild, for example – the time between advance notification and public disclosure may be shortened considerably. No advance notice period will be given for security releases consisting of only MEDIUM and/or LOW severity fixes.
+
+Security releases will be announced on the [Security Announcements](https://github.com/wagtail/wagtail/discussions/categories/security-announcements) channel and [Wagtail Slack](https://wagtail.org/slack/). You can subscribe to the Security Announcements using its [RSS Feed](https://github.com/wagtail/wagtail/discussions/categories/security-announcements.atom). At the time of the release, details of the vulnerabilities will be published as [security advisories](https://github.com/wagtail/wagtail/security/advisories?state=published) on GitHub. This describes the issue and its resolution in detail, pointing to the relevant patches and new releases, and crediting the reporter of the issue (if the reporter wishes to be publicly identified).
 
 If you believe you or your organisation should receive full details of vulnerabilities early, please contact the Security Team using the contact channels above. We follow [Django's policy](inv:django#security-notifications) for who should receive these notifications.
+
+## security.txt
+
+This policy is also linked from our [security.txt](https://wagtail.org/.well-known/security.txt).
 
 ## Supported versions
 
 At any given time, the Wagtail team provides official security support for several versions of Wagtail:
 
--   The `main` development branch, hosted on GitHub, which will become the next release of Wagtail, receives security support. Security issues that only affect the `main` development branch and not any stable released versions are fixed in public without going through the [disclosure process](#how-wagtail-discloses-security-issues).
+-   The `main` development branch, hosted on GitHub, which will become the next release of Wagtail, receives security support. Security issues that only affect the `main` development branch and not any stable released versions are fixed in public without going through the [disclosure process](#how-security-reports-are-handled).
 -   The two most recent Wagtail release series receive security support.
     For example, during the development cycle leading to the release of
     Wagtail 2.6, support will be provided for Wagtail 2.5 and Wagtail 2.4. Upon the release of Wagtail 2.6, Wagtail 2.4's security support will end.
@@ -55,24 +85,6 @@ When published, vulnerabilities in Wagtail are given a CVE (Common Vulnerability
 If you have found a vulnerability in Wagtail, please report it using the information above - **do not** request a CVE ID. CVEs will be requested by the security team as part of the resolution process and correctly populated with details and credit where necessary, and **must not** be requested otherwise.
 
 Any CVEs issued for vulnerabilities not discussed with the Wagtail security team, or otherwise issued or requested erroneously will be disputed and may be later rejected.
-
-(how-wagtail-discloses-security-issues)=
-## How Wagtail discloses security issues
-
-Our process for taking a security issue from private discussion to public disclosure involves multiple steps.
-
-There is no fixed period of time by which a confirmed security issue will be resolved as this is dependent on the issue, however it will be a priority of the Wagtail team to issue a security release as soon as possible.
-
-The reporter of the issue will receive notification of the date on which we plan to take the issue public.
-On the day of disclosure, we will take the following steps:
-
-1. Apply the relevant patch(es) to Wagtail's codebase.
-   The commit messages for these patches will indicate that they are for security issues, but will not describe the issue in any detail; instead, they will warn of upcoming disclosure.
-2. Issue the relevant release(s), by placing new packages on [the Python Package Index](https://pypi.org/project/wagtail/), tagging the new release(s) in Wagtail's GitHub repository and updating Wagtail's [release notes](../releases/index).
-3. Publish a [security advisory](https://github.com/wagtail/wagtail/security/advisories?state=published) on Wagtail's GitHub repository. This describes the issue and its resolution in detail, pointing to the relevant patches and new releases, and crediting the reporter of the issue (if the reporter wishes to be publicly identified)
-4. Post a notice to the [Wagtail discussion board](https://github.com/wagtail/wagtail/discussions), [Slack workspace](https://wagtail.org/slack/) and X feed ([\@WagtailCMS](https://x.com/wagtailcms)) that links to the security advisory.
-
-If a reported issue is believed to be particularly time-sensitive -- due to a known exploit in the wild, for example -- the time between advance notification and public disclosure may be shortened considerably.
 
 ## Frequently-reported issues
 
