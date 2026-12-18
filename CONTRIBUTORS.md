@@ -1034,6 +1034,7 @@
 * Immanuel Tikhonov
 * Andrew Gonzalez
 * Daniel Srb
+* Alexei Izmailov
 
 ## Translators
 
