@@ -1051,6 +1051,7 @@
 * Akshat Pal
 * Syogo Suganoya
 * Hadi
+* Alexei Izmailov
 
 ## Translators
 
