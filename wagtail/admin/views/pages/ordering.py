@@ -4,6 +4,8 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.views import View
 
+from wagtail.admin.views.pages.listing import apply_explorer_page_queryset_hooks
+
 Page = swapper.load_model("wagtailcore", "Page")
 
 
@@ -15,6 +17,18 @@ class SetPagePositionView(View):
         if not parent_page.permissions_for_user(request.user).can_reorder_children():
             raise PermissionDenied
 
+        # The position refers to the list shown in the explorer, so apply the
+        # same hooks here. The explorer gives hooks the specific page.
+        children = list(
+            apply_explorer_page_queryset_hooks(
+                parent_page.specific, parent_page.get_children(), request
+            )
+        )
+
+        # A hidden page was not in the list the editor saw, so leave it alone
+        if page_to_move not in children:
+            return HttpResponse("")
+
         # Get position parameter
         position = request.GET.get("position", None)
 
@@ -22,7 +36,9 @@ class SetPagePositionView(View):
         position_page = None
         if position is not None:
             try:
-                position_page = parent_page.get_children()[int(position)]
+                position = int(position)
+                if position >= 0:
+                    position_page = children[position]
             except (IndexError, ValueError):
                 pass  # No page in this position
 
@@ -34,10 +50,10 @@ class SetPagePositionView(View):
         if position_page:
             # If the page has been moved to the right, insert it to the
             # right. If left, then left.
-            old_position = list(parent_page.get_children()).index(page_to_move)
-            if int(position) < old_position:
+            old_position = children.index(page_to_move)
+            if position < old_position:
                 page_to_move.move(position_page, pos="left", user=request.user)
-            elif int(position) > old_position:
+            elif position > old_position:
                 page_to_move.move(position_page, pos="right", user=request.user)
         else:
             # Move page to end
