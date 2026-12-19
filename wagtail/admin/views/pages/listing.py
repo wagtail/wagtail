@@ -316,6 +316,12 @@ class IndexView(PageListingMixin, generic.IndexView):
         return pages
 
 
+def apply_explorer_page_queryset_hooks(parent_page, queryset, request):
+    for hook in hooks.get_hooks("construct_explorer_page_queryset"):
+        queryset = hook(parent_page, queryset, request)
+    return queryset
+
+
 class ExplorableIndexView(IndexView):
     """
     A version of the page listing where the user is presented with a view of a specified parent page;
@@ -442,8 +448,9 @@ class ExplorableIndexView(IndexView):
         # allow hooks to modify queryset. This should happen as close as possible to the
         # final queryset, but (for backward compatibility) needs to be passed an actual queryset
         # rather than a search result object
-        for hook in hooks.get_hooks("construct_explorer_page_queryset"):
-            queryset = hook(self.parent_page, queryset, self.request)
+        queryset = apply_explorer_page_queryset_hooks(
+            self.parent_page, queryset, self.request
+        )
         return super().search_queryset(queryset)
 
     def get_index_url(self):

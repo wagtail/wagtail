@@ -1,6 +1,7 @@
 from django.test import TestCase
 from django.urls import reverse
 
+from wagtail import hooks
 from wagtail.test.testapp.models import (
     BusinessChild,
     BusinessIndex,
@@ -240,3 +241,82 @@ class TestPageReorderWithNoSubPageTypes(TestPageReorder):
 
         # Login
         self.user = self.login()
+
+
+class TestPageReorderWithExplorerPageQuerysetHook(
+    PageFixturesMixin, WagtailTestUtils, TestCase
+):
+    fixtures = ["test.json"]
+
+    def setUp(self):
+        self.root_page = Page.objects.get(id=2)
+
+        self.index_page = SimplePage(title="Simple", slug="simple", content="hello")
+        self.root_page.add_child(instance=self.index_page)
+
+        self.child_1 = SimplePage(title="Child 1", slug="child-1", content="hello")
+        self.index_page.add_child(instance=self.child_1)
+        self.child_2 = SimplePage(title="Child 2", slug="child-2", content="hello")
+        self.index_page.add_child(instance=self.child_2)
+        self.child_3 = SimplePage(title="Child 3", slug="child-3", content="hello")
+        self.index_page.add_child(instance=self.child_3)
+        self.child_4 = SimplePage(title="Child 4", slug="child-4", content="hello")
+        self.index_page.add_child(instance=self.child_4)
+
+        self.user = self.login()
+
+    def test_move_to_last_position_with_hidden_child(self):
+        """
+        #10692: the hook hides child 2, so the listing shows
+        [child 1, child 3, child 4] and dragging child 1 to the bottom sends
+        position=2. child 1 must end up last, not third.
+        """
+
+        def hide_child_2(parent_page, pages, request):
+            return pages.exclude(slug="child-2")
+
+        with hooks.register_temporarily(
+            "construct_explorer_page_queryset", hide_child_2
+        ):
+            response = self.client.post(
+                reverse("wagtailadmin_pages:set_page_position", args=(self.child_1.id,))
+                + "?position=2"
+            )
+
+        self.assertEqual(response.status_code, 200)
+
+        child_slugs = self.index_page.get_children().values_list("slug", flat=True)
+        self.assertListEqual(
+            list(child_slugs), ["child-2", "child-3", "child-4", "child-1"]
+        )
+
+    def move_with_hidden(self, hidden_slug, page, position):
+        def hide_page(parent_page, pages, request):
+            return pages.exclude(slug=hidden_slug)
+
+        with hooks.register_temporarily("construct_explorer_page_queryset", hide_page):
+            response = self.client.post(
+                reverse("wagtailadmin_pages:set_page_position", args=(page.id,))
+                + f"?position={position}"
+            )
+
+        self.assertEqual(response.status_code, 200)
+        return list(self.index_page.get_children().values_list("slug", flat=True))
+
+    def test_hidden_page_before_moved_page(self):
+        self.assertListEqual(
+            self.move_with_hidden("child-1", self.child_2, 1),
+            ["child-1", "child-3", "child-2", "child-4"],
+        )
+
+    def test_negative_position_moves_page_to_end(self):
+        self.assertListEqual(
+            self.move_with_hidden("child-2", self.child_1, -1),
+            ["child-2", "child-3", "child-4", "child-1"],
+        )
+
+    def test_moving_a_hidden_page_does_nothing(self):
+        self.assertListEqual(
+            self.move_with_hidden("child-1", self.child_1, 1),
+            ["child-1", "child-2", "child-3", "child-4"],
+        )
