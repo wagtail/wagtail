@@ -7,6 +7,7 @@ from django.db.models.functions import Cast
 from django.test import TestCase
 from django.utils import timezone
 
+from wagtail.blocks.migrations.migrate_operation import MigrateStreamData
 from wagtail.blocks.migrations.operations import (
     RenameStreamChildrenOperation,
     StreamChildrenToListBlockOperation,
@@ -330,3 +331,25 @@ class TestRevisionHandling(BaseMigrationTest):
 
         # Should not throw a KeyError.
         self.apply_migration()
+
+
+class MigrateStreamDataReversibilityTestCase(TestCase):
+    def test_operation_is_irreversible(self):
+        """
+        Rolling back a migration that uses MigrateStreamData must fail loudly
+        instead of silently leaving the stream data in the newer format.
+        """
+        operation = MigrateStreamData(
+            app_name="streamfield_migration_tests",
+            model_name="TestModel",
+            field_name="content",
+            operations_and_block_paths=[
+                (
+                    RenameStreamChildrenOperation(old_name="char1", new_name="renamed1"),
+                    "",
+                )
+            ],
+        )
+
+        self.assertFalse(operation.reversible)
+        self.assertIsNone(operation.reverse_code)

@@ -61,11 +61,13 @@ class MigrateStreamData(RunPython):
         self.revisions_from = revisions_from
         self.chunk_size = chunk_size
 
-        # TODO add reverse code when needed, will probably need another input (reversible?)
+        # This operation can only be applied in the forward direction. Leaving
+        # reverse_code unset makes Django raise IrreversibleError when the
+        # migration is rolled back, rather than silently reporting success and
+        # leaving the stream data in the newer format.
         # super class kwargs - atomic,elidable,hints
         super().__init__(
             code=self.migrate_stream_data_forward,
-            reverse_code=lambda *args: None,
             **kwargs,
         )
 
