@@ -802,4 +802,41 @@ describe('UnsavedController', () => {
       );
     });
   });
+
+  describe('forced unsaved state', () => {
+    it('should continue tracking edits and dispatching w-unsaved:add when forceValue is true', async () => {
+      await setup(/* html */ `
+        <section>
+          <form
+            id="form"
+            data-controller="w-unsaved"
+            data-action="w-unsaved#submit beforeunload@window->w-unsaved#confirm"
+            data-w-unsaved-confirmation-value="true"
+            data-w-unsaved-force-value="true"
+          >
+            <input type="text" id="title" name="title" value="Invalid title" />
+            <button>Submit</button>
+          </form>
+        </section>
+      `);
+
+      const form = document.querySelector('form');
+      expect(form.getAttribute('data-w-unsaved-has-edits-value')).toEqual(
+        'true',
+      );
+      const initialAddCount = events['w-unsaved:add'].length;
+
+      document.getElementById('title').value = 'Fixed title';
+
+      // Run interval to check for changes
+      await jest.runOnlyPendingTimersAsync();
+      // Wait for debounce
+      await jest.runOnlyPendingTimersAsync();
+
+      expect(events['w-unsaved:add'].length).toBeGreaterThan(initialAddCount);
+      expect(form.getAttribute('data-w-unsaved-has-edits-value')).toEqual(
+        'true',
+      );
+    });
+  });
 });

@@ -170,7 +170,6 @@ export class UnsavedController extends Controller<HTMLFormElement> {
   checkIntervalValueChanged(newInterval: number) {
     if (this.forceValue) {
       this.hasEditsValue = true;
-      return;
     }
 
     if (!this.initialFormData) {
@@ -205,10 +204,12 @@ export class UnsavedController extends Controller<HTMLFormElement> {
     const initialFormData = this.formData;
     this.initialFormData = initialFormData;
     this.previousFormData = initialFormData;
-    this.dispatch('watch-edits', {
-      cancelable: false,
-      detail: { initialFormData },
-    });
+    if (!this.forceValue) {
+      this.dispatch('watch-edits', {
+        cancelable: false,
+        detail: { initialFormData },
+      });
+    }
   }
 
   /**
