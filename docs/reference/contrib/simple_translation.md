@@ -38,6 +38,6 @@ You can enable this feature by setting `WAGTAILSIMPLETRANSLATION_SYNC_PAGE_TREE`
 WAGTAILSIMPLETRANSLATION_SYNC_PAGE_TREE = True
 ```
 
-When this feature is turned on, every time an editor creates a page, Wagtail creates an alias for that page under the page trees of all the other locales.
+When this feature is turned on, every time an editor creates a page, Wagtail creates an alias for that page under the page trees of all the other locales. Likewise, any delete, unpublish or move actions are replicated across all translation page trees to keep them in sync. These updates are performed automatically and do not require the editor to have edit permission over those translations.
 
 For example, when an editor creates the page `"/en/blog/my-blog-post/"`, Wagtail creates an alias of that page at `"/fr/blog/my-blog-post/"` and `"/de/blog/my-blog-post/"`.

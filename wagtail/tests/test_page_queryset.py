@@ -514,6 +514,51 @@ class TestPageQuerySet(PageFixturesMixin, TestCase):
             # Check that the event is in the results
             self.assertTrue(pages.filter(id=event.id).exists())
 
+    def test_public_and_not_public_with_multiple_restrictions(self):
+        # Restrictions at several depths, including one nested inside another
+        # restricted section, on top of the ones in the fixture
+        for url_path in [
+            "/home/about-us/",
+            "/home/events/businessy-events/",
+            "/home/events/businessy-events/board-meetings/",
+            "/home/events/saint-patrick/",
+        ]:
+            PageViewRestriction.objects.create(
+                page=Page.objects.get(url_path=url_path), password="hello"
+            )
+        PageViewRestriction.objects.create(
+            page=Page.objects.get(url_path="/home/about-us/"),
+            restriction_type=PageViewRestriction.LOGIN,
+        )
+
+        expected_private = set()
+        for restriction in PageViewRestriction.objects.select_related("page"):
+            expected_private |= set(
+                Page.objects.descendant_of(
+                    restriction.page, inclusive=True
+                ).values_list("pk", flat=True)
+            )
+        all_pages = set(Page.objects.values_list("pk", flat=True))
+
+        with self.assertNumQueries(2):
+            self.assertEqual(
+                set(Page.objects.not_public().values_list("pk", flat=True)),
+                expected_private,
+            )
+        with self.assertNumQueries(2):
+            self.assertEqual(
+                set(Page.objects.public().values_list("pk", flat=True)),
+                all_pages - expected_private,
+            )
+        # A sibling of restricted pages stays public
+        christmas = Page.objects.get(url_path="/home/events/christmas/")
+        self.assertIn(christmas, Page.objects.public())
+        # Querysets of specific page models filter on the parent table's path
+        self.assertEqual(
+            set(EventPage.objects.public().values_list("pk", flat=True)),
+            set(EventPage.objects.values_list("pk", flat=True)) - expected_private,
+        )
+
     def test_private_with_no_private_page(self):
         PageViewRestriction.objects.all().delete()
 
@@ -760,6 +805,41 @@ class TestPageQuerySetSearch(PageFixturesMixin, TransactionTestCase):
                     url_path="/home/events/tentative-unpublished-event/"
                 ).specific,
                 Page.objects.get(url_path="/home/events/someone-elses-event/").specific,
+            ],
+        )
+
+    def test_search_public_and_not_public(self):
+        PageViewRestriction.objects.create(
+            page=Page.objects.get(url_path="/home/events/someone-elses-event/"),
+            password="hello",
+        )
+
+        pages = EventPage.objects.public().search("moon", fields=["location"])
+        self.assertEqual(
+            list(pages),
+            [
+                Page.objects.get(
+                    url_path="/home/events/tentative-unpublished-event/"
+                ).specific
+            ],
+        )
+
+        pages = EventPage.objects.not_public().search("moon", fields=["location"])
+        self.assertEqual(
+            list(pages),
+            [Page.objects.get(url_path="/home/events/someone-elses-event/").specific],
+        )
+
+        pages = EventPage.objects.public().search("marks", fields=["location"])
+        self.assertEqual(list(pages), [])
+
+        pages = EventPage.objects.not_public().search("marks", fields=["location"])
+        self.assertEqual(
+            list(pages),
+            [
+                Page.objects.get(
+                    url_path="/home/secret-plans/steal-underpants/"
+                ).specific
             ],
         )
 

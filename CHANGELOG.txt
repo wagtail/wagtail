@@ -4,11 +4,25 @@ Changelog
 8.2 (xx.xx.xxxx) - IN DEVELOPMENT
 ~~~~~~~~~~~~~~~~
 
+ * Add "choose" permission for pages (Matt Westcott)
+ * Add system check warning for child models with multiple `ParentalKey`s on `DraftStateMixin` models (Panos Dine)
+ * Improve performance of Page queryset `public`, `not_public` and `private` methods (Mason Lyons)
+ * Update Docker configuration to run migrations separately from server startup (Anshu Raj Bisoyi)
  * Fix: Display translated text in the "Home" and "Snippets" breadcrumb items for snippet views (Shi Yao Wang)
  * Fix: Exclude the triggering user from workflow submission emails (Jeonghun Mun)
  * Fix: Require POST requests for XLSX/CSV export endpoints (Matt Westcott, Sage Abdullah)
  * Fix: Avoid sending `Content-Encoding: None` headers on documents served via sendfile (Dan Tompkins)
+ * Fix: Fix label capitalization on `MultipleChooserPanel` add button (Nakul Khanna)
+ * Fix: Prevent race condition in `ContentstateConverter` (Joey Jurjens)
+ * Fix: Fix API v3 `whoami` endpoint failing for users with a non-string username (Muzaffarhusain Turak)
+ * Fix: Prevent formula injection in XLSX export headings (Dishan Sarkar)
+ * Fix: Add missing level-1 heading on snippet create/edit views (Hadi)
+ * Fix: Use buttons rather than links for choose action in generic chooser, to prevent exposing JSON responses to end-users (Syogo Suganoya)
+ * Docs: Add documentation for deploying with Docker (Anshu Raj Bisoyi)
+ * Docs: Document `SECURE_REFERRER_POLICY` requirement for embeds (Syogo Suganoya)
  * Docs: Add guidelines on bug reports found through automated scanning (Matt Westcott)
+ * Docs: Document behaviour of `WAGTAILSIMPLETRANSLATION_SYNC_PAGE_TREE` under limited permissions (Matt Westcott)
+ * Docs: Fix example code for `SlugInput` formatter argument (Harsh Dubey)
  * Maintenance: Ignore `cached_property` deprecation in project template tests on Django 6.2+ (Sage Abdullah)
  * Maintenance: Remove jQuery usage in the privacy switch (Naman Khandelwal, Sage Abdullah)
  * Maintenance: Migrate `FilteredSelect` widget from jQuery to Stimulus `RulesController` (`w-rules`) (LB (Ben) Johnston)
@@ -17,6 +31,17 @@ Changelog
  * Maintenance: Restrict uv lockfile to Python 3.11.5+ to drop insecure soupsieve versions (Samuel Rojas, Sage Abdullah)
  * Maintenance: Relax django-taggit dependency to allow 7.x (Sage Abdullah)
  * Maintenance: Migrate frontend build tooling from Webpack to Rspack (Sage Abdullah)
+ * Maintenance: Exclude null user IDs from `LogEntryQuerySet.get_user_ids()` to fix tests against Django 6.2 (Sage Abdullah)
+ * Maintenance: Add type annotation for `AbstractPage.can_create_at` (Kevin Lopez)
+ * Maintenance: Rewrite common ancestor path logic to eliminate use of `commonprefix` function deprecated in Python 3.15 (Akshat Pal)
+ * Maintenance: Remove unused code from `SnippetViewSet` (Vignesh Komma)
+
+
+8.1.2 (xx.xx.xxxx) - IN DEVELOPMENT
+~~~~~~~~~~~~~~~~
+
+ * Fix: Prevent crash when combining a search term with the usage count filter in image and document listings (Daniel Srb)
+ * Fix: Prevent crash when bulk publishing pages that fail validation (Alexei Izmailov, Sage Abdullah)
 
 
 8.1.1 (07.12.2026)
@@ -187,6 +212,13 @@ Changelog
  * Maintenance: Update guide.wagtail.org links to new versioning scheme (Raghad Dahi)
  * Maintenance: Format Python code in documentation using ruff (Thibaud Colas)
  * Maintenance: Use Ubuntu 26.04 ARM runner for GitHub Actions workflows (Storm Heg)
+
+7.4.6 (xx.xx.xxxx) - IN DEVELOPMENT
+~~~~~~~~~~~~~~~~
+
+ * Fix: Prevent crash when combining a search term with the usage count filter in image and document listings (Daniel Srb)
+ * Fix: Prevent crash when bulk publishing pages that fail validation (Alexei Izmailov, Sage Abdullah)
+
 
 7.4.5 (07.12.2026)
 ~~~~~~~~~~~~~~~~~~

@@ -1,4 +1,3 @@
-import posixpath
 import warnings
 from collections import defaultdict
 from collections.abc import Iterable
@@ -15,6 +14,23 @@ from treebeard.mp_tree import MP_NodeQuerySet
 from wagtail.models.i18n import Locale
 from wagtail.models.sites import Site
 from wagtail.search.queryset import SearchableQuerySetMixin
+
+
+def _get_common_ancestor_path(paths, steplen):
+    """Given a list of treebeard path strings (each consisting of elements `steplen` characters long),
+    return the common ancestor path shared by all of them.
+    """
+    # Only consider the first and last paths in lexicographic order, as these will have the maximum
+    # differing elements of all paths.
+    first_path = min(paths, default="")
+    last_path = max(paths, default="")
+    matched_length = 0
+    for end in range(steplen, min(len(first_path), len(last_path)) + 1, steplen):
+        start = end - steplen
+        if first_path[start:end] != last_path[start:end]:
+            break
+        matched_length = end
+    return first_path[:matched_length]
 
 
 class TreeQuerySet(MP_NodeQuerySet):
@@ -398,12 +414,45 @@ class PageQuerySet(SearchableQuerySetMixin, SpecificQuerySetMixin, TreeQuerySet)
     def private_q(self):
         from wagtail.models import PageViewRestriction
 
+        # Restricted pages without children (per treebeard's ``numchild``) are
+        # matched with a single ``id__in``. Only those with children need a
+        # ``path__startswith``, and only when no restricted ancestor covers them.
+        # This keeps the condition small on sites with many restrictions.
+        #
+        # Use only plain lookups on ``FilterField``s here, as search backends
+        # translate ``.public()`` querysets into their own filters and fail on
+        # expressions. ``id`` is used rather than ``pk``, which on specific page
+        # types is ``page_ptr_id`` and is dropped by the search backends.
+
+        leaf_ids = set()
+        subtree_paths = []
+        for page_id, path, numchild in (
+            PageViewRestriction.objects.values_list(
+                "page_id", "page__path", "page__numchild"
+            )
+            .distinct()
+            .order_by("page__path")
+        ):
+            if numchild:
+                subtree_paths.append(path)
+            else:
+                leaf_ids.add(page_id)
+
+        # Drop subtrees nested in another restricted subtree: ordered by path, an
+        # ancestor's path comes directly before its descendants' paths.
+        top_paths = []
+        for path in subtree_paths:
+            if not top_paths or not path.startswith(top_paths[-1]):
+                top_paths.append(path)
+
         q = Q()
-        for restriction in PageViewRestriction.objects.select_related("page").all():
-            q |= self.descendant_of_q(restriction.page, inclusive=True)
+        if leaf_ids:
+            q |= Q(id__in=sorted(leaf_ids))
+        for path in top_paths:
+            q |= Q(path__startswith=path)
 
         # do not match any page if no private section exists.
-        return q if q else Q(pk__in=[])
+        return q if q else Q(id__in=[])
 
     def public(self):
         """
@@ -504,15 +553,7 @@ class PageQuerySet(SearchableQuerySetMixin, SpecificQuerySetMixin, TreeQuerySet)
                 .distinct()
             )
 
-        # This method works on anything, not just file system paths.
-        common_parent_path = posixpath.commonprefix(paths)
-
-        # That may have returned a path like (0001, 0002, 000), which is
-        # missing some chars off the end. Fix this by trimming the path to a
-        # multiple of `Page.steplen`
-        extra_chars = len(common_parent_path) % self.model.steplen
-        if extra_chars != 0:
-            common_parent_path = common_parent_path[:-extra_chars]
+        common_parent_path = _get_common_ancestor_path(paths, self.model.steplen)
 
         if common_parent_path == "":
             # This should only happen when there are multiple trees,

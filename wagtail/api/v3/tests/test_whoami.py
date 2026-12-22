@@ -1,3 +1,6 @@
+from unittest import mock
+
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.test import TestCase
 from django.urls import reverse
@@ -30,6 +33,16 @@ class TestWhoAmI(TestV3Base, WagtailTestUtils, TestCase):
         self.assertFalse(content["user"]["is_superuser"])
         self.assertEqual(content["groups"], ["API editors"])
         self.assertIn("avatar_url", content["profile"])
+
+    def test_non_string_username(self):
+        # Custom user models may use a non-string USERNAME_FIELD
+        # (e.g. an integer), so get_username() may not return a string.
+        user = self.create_test_user()
+        self.authorize(user)
+        with mock.patch.object(get_user_model(), "get_username", return_value=12345):
+            response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["user"]["username"], "12345")
 
     def test_revoked_token_401(self):
         user = self.create_test_user()

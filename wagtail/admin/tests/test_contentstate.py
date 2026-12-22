@@ -8,6 +8,9 @@ from wagtail.admin.rich_text.converters.contentstate import (
     ContentstateConverter,
     persist_key_for_block,
 )
+from wagtail.admin.rich_text.converters.html_to_contentstate import (
+    HtmlToContentStateHandler,
+)
 from wagtail.embeds.models import Embed
 from wagtail.test.utils import PageFixturesMixin
 
@@ -1829,6 +1832,42 @@ class TestHtmlToContentState(PageFixturesMixin, TestCase):
                 },
             },
         )
+
+    def test_parse_in_the_middle_of_another_parse_leaves_both_intact(self):
+        # A converter is shared by every request that renders the same rich text
+        # field, so a second parse can start while the first is partway through
+        # (another thread, or a handler that waits on the database).
+        converter = ContentstateConverter(features=["bold", "italic"])
+        outer_html = "<p>one <b>two</b> three</p><p>four</p>"
+        inner_html = "<p>other <i>text</i></p>"
+        expected_outer = json.loads(converter.from_database_format(outer_html))
+        expected_inner = json.loads(converter.from_database_format(inner_html))
+
+        interrupted = []
+        handle_starttag = HtmlToContentStateHandler.handle_starttag
+
+        def handle_starttag_and_interrupt(handler, name, attrs):
+            if name == "b" and not interrupted:
+                interrupted.append(
+                    json.loads(converter.from_database_format(inner_html))
+                )
+            handle_starttag(handler, name, attrs)
+
+        with patch.object(
+            HtmlToContentStateHandler, "handle_starttag", handle_starttag_and_interrupt
+        ):
+            outer = json.loads(converter.from_database_format(outer_html))
+
+        self.assertContentStateEqual(outer, expected_outer)
+        self.assertContentStateEqual(interrupted[0], expected_inner)
+
+    def test_parses_do_not_share_state(self):
+        converter = ContentstateConverter(features=["bold"])
+        first = json.loads(converter.from_database_format("<p>one <b>two</b></p>"))
+        second = json.loads(converter.from_database_format("<p>three</p>"))
+
+        self.assertEqual([block["text"] for block in first["blocks"]], ["one two"])
+        self.assertEqual([block["text"] for block in second["blocks"]], ["three"])
 
 
 class TestContentStateToHtml(TestCase):

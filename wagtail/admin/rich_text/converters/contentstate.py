@@ -92,7 +92,6 @@ def persist_key_for_block(config):
 class ContentstateConverter:
     def __init__(self, features=None):
         self.features = features
-        self.html_to_contentstate_handler = HtmlToContentStateHandler(features)
 
         exporter_config = {
             "block_map": {
@@ -135,13 +134,15 @@ class ContentstateConverter:
         self.exporter = HTMLExporter(exporter_config)
 
     def from_database_format(self, html):
-        self.html_to_contentstate_handler.reset()
-        self.html_to_contentstate_handler.feed(html)
-        self.html_to_contentstate_handler.close()
+        # An HTMLParser holds the state of one parse, but this converter is shared
+        # by every request that renders the same rich text field. Parse with a
+        # handler of our own, so that parses running at the same time cannot
+        # reset or feed each other's parser.
+        handler = HtmlToContentStateHandler(self.features)
+        handler.feed(html)
+        handler.close()
 
-        return self.html_to_contentstate_handler.contentstate.as_json(
-            indent=4, separators=(",", ": ")
-        )
+        return handler.contentstate.as_json(indent=4, separators=(",", ": "))
 
     def to_database_format(self, contentstate_json):
         return self.exporter.render(json.loads(contentstate_json))

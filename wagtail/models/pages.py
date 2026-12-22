@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import functools
 import logging
-import posixpath
 import uuid
 import warnings
 from typing import TYPE_CHECKING
@@ -59,7 +58,7 @@ from wagtail.coreutils import (
 from wagtail.fields import StreamField
 from wagtail.log_actions import log
 from wagtail.log_actions import registry as log_registry
-from wagtail.query import PageQuerySet
+from wagtail.query import PageQuerySet, _get_common_ancestor_path
 from wagtail.search import index
 from wagtail.signals import (
     page_published,
@@ -158,6 +157,7 @@ PAGE_PERMISSION_TYPES = [
     ("add", _("Add"), _("Add/edit pages you own")),
     ("bulk_delete", _("Bulk delete"), _("Delete pages with children")),
     ("change", _("Edit"), _("Edit any page")),
+    ("choose", _("Choose"), _("Choose pages")),
     ("lock", _("Lock"), _("Lock/unlock pages you've locked")),
     ("publish", _("Publish"), _("Publish any page")),
     ("unlock", _("Unlock"), _("Unlock any page")),
@@ -187,11 +187,7 @@ class BasePageManager(MP_NodeManager):
         else:
             paths = list({page.path[: -self.model.steplen] for page in pages})
 
-        # This method works on anything, not just file system paths.
-        common_parent_path = posixpath.commonprefix(paths)
-        extra_chars = len(common_parent_path) % self.model.steplen
-        if extra_chars != 0:
-            common_parent_path = common_parent_path[:-extra_chars]
+        common_parent_path = _get_common_ancestor_path(paths, self.model.steplen)
 
         if common_parent_path == "":
             if strict:
@@ -258,6 +254,7 @@ class PagePermissionCodenames:
     def __init__(self, model_name):
         self.ADD = f"add_{model_name}"
         self.CHANGE = f"change_{model_name}"
+        self.CHOOSE = f"choose_{model_name}"
         self.DELETE = f"delete_{model_name}"
         self.PUBLISH = f"publish_{model_name}"
         self.LOCK = f"lock_{model_name}"
@@ -1743,7 +1740,7 @@ class AbstractPage(
         return cls in parent.specific_class.allowed_subpage_models()
 
     @classmethod
-    def can_create_at(cls, parent):
+    def can_create_at(cls, parent: AbstractPage) -> bool:
         """
         Checks if this page type can be created as a subpage under a parent
         page instance.
@@ -2673,6 +2670,11 @@ class PagePermissionTester:
 
     def can_view_revisions(self):
         return not self.page_is_root
+
+    def can_choose(self):
+        if not self.user.is_active:
+            return False
+        return self.user.is_superuser or ("choose" in self.permissions)
 
 
 class PageViewRestriction(BaseViewRestriction):

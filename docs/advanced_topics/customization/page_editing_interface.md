@@ -562,7 +562,7 @@ class MyPage(Page):
 | `SlugInput(formatters=[[r"the", '', "u"]])`                                            | Replace the first found occurrence of 'the' with a blank space. | `The Great Gatsby review`                 | `great-gatsby-review`                          |
 | `SlugInput(formatters=[re.compile(r"(?i)\b(?:and\|or\|the\|in\|of\|to)\b")])`          | Replace common stop words, case insensitive.                    | `The joy of living green`                 | `joy-living-green`                             |
 | `SlugInput(formatters=[[re.compile(r"^(?!blog[-\s])", flags=re.MULTILINE), 'blog-']])` | Enforce a prefix of `blog-` for every slug.                     | `Last week in Spain` / `Blog about a dog` | `blog-last-week-in-spain` / `blog-about-a-dog` |
-| `SlugInput(formatters=[[[r"(?<!\S)Й", "Y"], [r"(?<!\S)Є", "Ye"]]])`                    | Replace specific characters at the start of words only.         | `Єєвропа`                                 | `yeivropa`                                     |
+| `SlugInput(formatters=[[r"(?<!\S)Й", "Y"], [r"(?<!\S)Є", "Ye"]])`                      | Replace specific characters at the start of words only.         | `Єєвропа`                                 | `yeivropa`                                     |
 
 #### Considerations
 

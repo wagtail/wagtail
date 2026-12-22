@@ -30,9 +30,9 @@ from draftjs_exporter import (
     scheme_resolver,
 )
 
-from wagtail.admin.rich_text.converters.contentstate import (
-    ContentstateConverter,
-    br,
+from wagtail.admin.rich_text.converters.contentstate import br
+from wagtail.admin.rich_text.converters.html_to_contentstate import (
+    HtmlToContentStateHandler,
 )
 from wagtail.rich_text import features as feature_registry
 
@@ -78,7 +78,7 @@ class MarkdownConverter:
         ``expand_db_html``). Dangling references degrade to plain text in
         resolved mode (editor parity).
         """
-        handler = ContentstateConverter(self.features).html_to_contentstate_handler
+        handler = HtmlToContentStateHandler(self.features)
         handler.reset()
         handler.feed(html)
         handler.close()

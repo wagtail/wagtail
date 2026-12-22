@@ -1040,6 +1040,18 @@
 * kigma00
 * Immanuel Tikhonov
 * Andrew Gonzalez
+* Nakul Khanna
+* Panos Dine
+* Muzaffarhusain Turak
+* Dishan Sarkar
+* Anshu Raj Bisoyi
+* Harsh Dubey
+* Kevin Lopez
+* Daniel Srb
+* Akshat Pal
+* Syogo Suganoya
+* Hadi
+* Alexei Izmailov
 
 ## Translators
 
