@@ -16,6 +16,18 @@ supported-markers = [
 ]
 
 [[package]]
+name = "accessible-pygments"
+version = "0.0.5"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pygments" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/bc/c1/bbac6a50d02774f91572938964c582fff4270eee73ab822a4aeea4d8b11b/accessible_pygments-0.0.5.tar.gz", hash = "sha256:40918d3e6a2b619ad424cb91e556bd3bd8865443d9f22f1dcdf79e33c8046872", size = 1377899, upload-time = "2024-05-10T11:23:10.216Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/8d/3f/95338030883d8c8b91223b4e21744b04d11b161a3ef117295d8241f50ab4/accessible_pygments-0.0.5-py3-none-any.whl", hash = "sha256:88ae3211e68a1d0b011504b2ffc1691feafce124b845bd072ab6f9f66f34d4b7", size = 1395903, upload-time = "2024-05-10T11:23:08.421Z" },
+]
+
+[[package]]
 name = "alabaster"
 version = "1.0.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2072,6 +2084,27 @@ wheels = [
 ]
 
 [[package]]
+name = "pydata-sphinx-theme"
+version = "0.25.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "accessible-pygments" },
+    { name = "babel" },
+    { name = "beautifulsoup4" },
+    { name = "docutils" },
+    { name = "jinja2" },
+    { name = "pygments" },
+    { name = "requests" },
+    { name = "sphinx", version = "9.0.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "sphinx", version = "9.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.12.*'" },
+    { name = "sphinx", version = "9.2.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/cd/0f/86b5ade86aec3fbaf322b682698639845069aec5a1b8001df895c9bb2f3e/pydata_sphinx_theme-0.25.0.tar.gz", hash = "sha256:d007ed48d20bc6a55440a294e3528f019ec33d8a0b129445d8a6ee41b696c706", size = 5021189, upload-time = "2026-12-08T09:40:59.312Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/cc/14/a863ebe84eeb77f736ab5fc295cf9a0f942b821feea525dd0c03de7b12ab/pydata_sphinx_theme-0.25.0-py3-none-any.whl", hash = "sha256:bfe6aa225d55ede16f2fff32ad2c6dce7d36b6815cce81900a32c5106f87d8db", size = 3227977, upload-time = "2026-12-08T09:40:57.299Z" },
+]
+
+[[package]]
 name = "pyenchant"
 version = "3.3.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2791,14 +2824,14 @@ wheels = [
 
 [[package]]
 name = "sphinx-wagtail-theme"
-version = "6.6.0"
-source = { registry = "https://pypi.org/simple" }
+version = "7.0.0.dev0"
+source = { git = "https://github.com/wagtail/sphinx-wagtail-theme.git?rev=theme-overhaul#0f8fed540757dbff8e69a9ae448ea0d8b84f2c9d" }
 dependencies = [
+    { name = "pydata-sphinx-theme" },
+    { name = "sphinx", version = "9.0.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "sphinx", version = "9.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.12.*'" },
+    { name = "sphinx", version = "9.2.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
     { name = "sphinx-copybutton" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/48/4a/bd128cb93f958f25a6b20584a38d177a06bb8a8075026e6155db2418f190/sphinx_wagtail_theme-6.6.0.tar.gz", hash = "sha256:86d48b1939b874c54e261f091af813ff335698b96b5507159fead14390ade741", size = 1947302, upload-time = "2026-06-04T14:30:56.009Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/b3/d0/156686bff4d17950367fa1e72098985a8d7320d805a6a82a1db0ad834f9f/sphinx_wagtail_theme-6.6.0-py3-none-any.whl", hash = "sha256:4cb57137fec84a35e0f1f14344096a758e17782f02a67886c8aca3de21a708ea", size = 1944632, upload-time = "2026-06-04T14:30:54.001Z" },
 ]
 
 [[package]]
@@ -3251,7 +3284,7 @@ requires-dist = [
     { name = "sphinx", marker = "extra == 'docs'", specifier = ">=8.2" },
     { name = "sphinx-autobuild", marker = "extra == 'docs'", specifier = ">=0.6.0" },
     { name = "sphinx-llm", marker = "extra == 'docs'", specifier = ">=0.2.1" },
-    { name = "sphinx-wagtail-theme", marker = "extra == 'docs'", specifier = ">=6.5.0,<7" },
+    { name = "sphinx-wagtail-theme", marker = "extra == 'docs'", git = "https://github.com/wagtail/sphinx-wagtail-theme.git?rev=theme-overhaul" },
     { name = "sphinxcontrib-httpdomain", marker = "extra == 'docs'", specifier = ">=1.5.0" },
     { name = "sphinxcontrib-openapi", marker = "extra == 'docs'", specifier = ">=0.9.0" },
     { name = "sphinxcontrib-spelling", marker = "extra == 'docs'", specifier = ">=8,<9" },
