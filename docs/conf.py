@@ -16,7 +16,6 @@ import sys
 from datetime import datetime
 
 import django
-import sphinx_wagtail_theme
 from sphinx.builders.html import StandaloneHTMLBuilder
 
 from wagtail import VERSION, __version__
@@ -36,7 +35,6 @@ if rtd_version := os.environ.get("READTHEDOCS_VERSION", ""):
     base_path += f"/{rtd_version}"
 
 html_theme = "sphinx_wagtail_theme"
-html_theme_path = [sphinx_wagtail_theme.get_html_theme_path()]
 
 html_theme_options = {
     "project_name": "Wagtail Documentation",
@@ -426,8 +424,6 @@ epub_copyright = copyright
 
 
 def setup(app):
-    app.add_js_file("js/banner.js")
-
     # Django-specific roles, from
     # https://github.com/django/django/blob/main/docs/_ext/djangodocs.py:
     app.add_crossref_type(
