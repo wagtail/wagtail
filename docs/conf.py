@@ -77,6 +77,8 @@ autodoc_type_aliases = {
 }
 autodoc_member_order = "groupwise"
 
+toc_object_entries_show_parents = "hide"
+
 # Warn about all references where the target cannot be found.
 nitpicky = True
 
