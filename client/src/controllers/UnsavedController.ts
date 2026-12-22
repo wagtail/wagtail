@@ -88,6 +88,16 @@ export class UnsavedController extends Controller<HTMLFormElement> {
   }
 
   connect() {
+    const navigation = window.performance.getEntriesByType?.(
+      'navigation',
+    )[0] as PerformanceNavigationTiming;
+
+    // Browsers only restore some fields when navigating back, so reload
+    // to avoid mixing old values with the saved ones.
+    if (navigation?.type === 'back_forward' && !this.forceValue) {
+      window.location.reload();
+    }
+
     this.dispatch('ready', { cancelable: false });
   }
 

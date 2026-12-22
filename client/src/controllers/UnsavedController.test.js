@@ -89,6 +89,37 @@ describe('UnsavedController', () => {
     expect(events['w-unsaved:ready']).toHaveLength(1);
   });
 
+  describe('navigating back to the form', () => {
+    const { location } = window;
+
+    beforeEach(() => {
+      delete window.location;
+      window.location = { reload: jest.fn() };
+      window.performance.getEntriesByType = jest.fn(() => [
+        { type: 'back_forward' },
+      ]);
+    });
+
+    afterEach(() => {
+      window.location = location;
+      delete window.performance.getEntriesByType;
+    });
+
+    it('should reload the page', async () => {
+      await setup();
+
+      expect(window.location.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not reload the page if forced', async () => {
+      await setup(
+        `<form data-controller="w-unsaved" data-w-unsaved-force-value="true"></form>`,
+      );
+
+      expect(window.location.reload).not.toHaveBeenCalled();
+    });
+  });
+
   describe('checking for edits', () => {
     it('should allow checking for changes to field values', async () => {
       expect(events['w-unsaved:add']).toHaveLength(0);
