@@ -67,6 +67,24 @@ jobs:
       DJANGO_DEBUG: 'true'
     steps:
       - checkout
+      - run:
+          name: Skip browser tests for documentation-only pull requests
+          command: |
+            pull_request=${CIRCLE_PULL_REQUESTS:-${CIRCLE_PULL_REQUEST:-}}
+            if [[ ! $pull_request =~ ^https://github\.com/wagtail/wagtail/pull/([0-9]+)$ ]]; then
+              exit 0
+            fi
+
+            # The merge ref identifies the PR's actual base. If it is missing
+            # or does not match this checkout, let the browser tests run.
+            if git fetch --no-tags --filter=blob:none https://github.com/wagtail/wagtail.git "refs/pull/${BASH_REMATCH[1]}/merge" &&
+              pr_head=$(git rev-parse --verify FETCH_HEAD^2) &&
+              [[ $pr_head == "$(git rev-parse HEAD)" ]] &&
+              git diff --quiet --no-renames FETCH_HEAD^1 FETCH_HEAD -- . \
+                ':(exclude,glob)docs/**/*.md' ':(exclude,glob)docs/**/*.rst'; then
+              echo 'Skipping browser tests. Only documentation text changed.'
+              circleci-agent step halt
+            fi
       - attach_workspace:
           at: ~/project
       - run: python --version > .python_version
