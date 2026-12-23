@@ -1053,6 +1053,7 @@
 * Hadi
 * Alexei Izmailov
 * Nachiket Roy
+* Mashi
 
 ## Translators
 
