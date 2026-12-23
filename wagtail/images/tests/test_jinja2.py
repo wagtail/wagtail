@@ -214,9 +214,7 @@ class TestSrcsetImageJinja(JinjaImagesTestCase):
         )
         expected = """
             <img
-                sizes="100vw"
                 src="/media/not-found"
-                srcset="/media/not-found 0w, /media/not-found 0w"
                 alt="missing image"
                 width="0"
                 height="0"
@@ -245,9 +243,7 @@ class TestSrcsetImageJinja(JinjaImagesTestCase):
             )
             expected = """
                 <img
-                    sizes="100vw"
                     src="/media/not-found"
-                    srcset="/media/not-found 0w, /media/not-found 0w"
                     alt="missing image"
                     width="0"
                     height="0"
@@ -392,7 +388,6 @@ class TestPictureJinja(JinjaImagesTestCase):
         )
         expected = """
             <picture>
-                <source srcset="/media/not-found" type="image/webp">
                 <img
                     src="/media/not-found"
                     alt="missing image"
@@ -424,7 +419,6 @@ class TestPictureJinja(JinjaImagesTestCase):
             )
             expected = """
                 <picture>
-                    <source srcset="/media/not-found" type="image/webp">
                     <img
                         src="/media/not-found"
                         alt="missing image"

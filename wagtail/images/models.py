@@ -1220,22 +1220,25 @@ class ResponsiveImage:
             # No point in using width descriptors if there is a single image.
             return renditions_list[0].url
 
-        # Filter out duplicate widths to ensure valid HTML srcset
-        # Exception: width=0 (missing images) should not be deduplicated
-        seen_widths = set()
-        unique_renditions = []
+        candidates = {}
         for rendition in renditions_list:
-            if rendition.width == 0 or rendition.width not in seen_widths:
-                seen_widths.add(rendition.width)
-                unique_renditions.append(rendition)
+            if rendition.width and rendition.width not in candidates:
+                candidates[rendition.width] = rendition.url
 
-        return ", ".join([f"{r.url} {r.width}w" for r in unique_renditions])
+        if candidates:
+            return ", ".join(f"{url} {width}w" for width, url in candidates.items())
+        # Missing images have no width. Use the placeholder without a descriptor.
+        return renditions_list[0].url if renditions_list else ""
 
     def __html__(self):
         attrs = self.attrs or {}
 
-        # No point in adding a srcset if there is a single image.
-        if len(self.renditions) > 1:
+        if not any(rendition.width for rendition in self.renditions):
+            # The missing-image placeholder has no responsive candidates.
+            attrs = {**attrs}
+            attrs.pop("sizes", None)
+            attrs.pop("srcset", None)
+        elif len(self.renditions) > 1:
             attrs["srcset"] = self.get_width_srcset(self.renditions)
 
         # The first rendition is the "base" / "fallback" image.
@@ -1305,8 +1308,10 @@ class Picture(ResponsiveImage):
                 return fmt.name
 
     def __html__(self):
-        # If there aren’t multiple formats, render a vanilla img tag with srcset.
-        if not self.formats:
+        # A missing image has no format-specific sources.
+        if not self.formats or not any(
+            rendition.width for rendition in self.renditions
+        ):
             return mark_safe(f"<picture>{super().__html__()}</picture>")  # noqa: S308 - flatatt-rendered attributes are escaped
 
         attrs = self.attrs or {}

@@ -318,9 +318,7 @@ class SrcsetImageTagTestCase(ImagesTestCase):
         )
         expected = """
             <img
-                sizes="100vw"
                 src="/media/not-found"
-                srcset="/media/not-found 0w, /media/not-found 0w"
                 alt="missing image"
                 width="0"
                 height="0"
@@ -330,6 +328,27 @@ class SrcsetImageTagTestCase(ImagesTestCase):
 
 
 class PictureTagTestCase(ImagesTestCase):
+    def test_picture_deduplicates_actual_widths_per_format(self):
+        rendered = self.render(
+            "{% picture myimage fill-{1280x720,960x540,320x180} format-{jpeg,webp} %}",
+            {"myimage": self.image},
+        )
+        webp_large = self.image.get_rendition("fill-1280x720|format-webp").url
+        webp_small = self.image.get_rendition("fill-320x180|format-webp").url
+        jpeg_large = self.image.get_rendition("fill-1280x720|format-jpeg").url
+        jpeg_small = self.image.get_rendition("fill-320x180|format-jpeg").url
+
+        self.assertHTMLEqual(
+            rendered,
+            f"""
+            <picture>
+                <source srcset="{webp_large} 640w, {webp_small} 320w" type="image/webp">
+                <img src="{jpeg_large}" srcset="{jpeg_large} 640w, {jpeg_small} 320w"
+                    alt="Test image" width="640" height="360">
+            </picture>
+            """,
+        )
+
     def test_picture_formats_multi_sizes(self):
         filenames = [
             get_test_image_filename(self.image, "width-200.format-jpeg"),
@@ -457,7 +476,6 @@ class PictureTagTestCase(ImagesTestCase):
             <picture>
                 <img
                     src="/media/not-found"
-                    srcset="/media/not-found 0w, /media/not-found 0w"
                     alt="missing image"
                     width="0"
                     height="0"

@@ -455,17 +455,14 @@ class TestResponsiveImage(TestCase):
         rendition_300 = small_image.get_rendition("fill-300x300")
         rendition_50 = small_image.get_rendition("fill-50x50")
 
-        self.assertEqual(rendition_200.width, rendition_300.width)
+        self.assertEqual(rendition_200.width, 100)
+        self.assertEqual(rendition_300.width, 100)
+        self.assertEqual(rendition_50.width, 50)
 
         renditions = [rendition_200, rendition_300, rendition_50]
         srcset = ResponsiveImage.get_width_srcset(renditions)
 
-        widths = [entry.split()[-1] for entry in srcset.split(", ")]
-
-        self.assertEqual(len(widths), len(set(widths)))
-        self.assertIn(rendition_200.url, srcset)
-        self.assertNotIn(rendition_300.url, srcset)
-        self.assertIn(rendition_50.url, srcset)
+        self.assertEqual(srcset, f"{rendition_200.url} 100w, {rendition_50.url} 50w")
 
     def test_render(self):
         renditions = {
