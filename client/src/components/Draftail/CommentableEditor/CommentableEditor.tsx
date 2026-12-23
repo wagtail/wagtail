@@ -629,6 +629,20 @@ interface CommentableEditorProps {
   controls?: DraftailEditorProps['controls'];
 }
 
+export function serialiseEditorContentWithoutComments(
+  editorState: EditorState,
+  inlineStyles: InlineStyleControl[],
+) {
+  // Comment annotations and styles used to trigger redecoration are editor-only.
+  const content = filterInlineStyles(
+    inlineStyles.map((style) => style.type),
+    editorState.getCurrentContent(),
+  );
+  return serialiseEditorStateToRaw(
+    EditorState.push(editorState, content, 'change-inline-style'),
+  );
+}
+
 function CommentableEditor({
   commentApp,
   fieldNode,
@@ -739,16 +753,8 @@ function CommentableEditor({
     // This replicates the onSave logic in Draftail, but only saves the state with all
     // comment styles filtered out
     window.clearTimeout(timeoutRef.current);
-    const filteredEditorState = EditorState.push(
-      editorState,
-      filterInlineStyles(
-        inlineStyles.map((style) => style.type),
-        editorState.getCurrentContent(),
-      ),
-      'change-inline-style',
-    );
     timeoutRef.current = window.setTimeout(() => {
-      onSave(serialiseEditorStateToRaw(filteredEditorState));
+      onSave(serialiseEditorContentWithoutComments(editorState, inlineStyles));
 
       // Next, update comment positions in the redux store
       updateCommentPositions({ editorState, comments, commentApp });

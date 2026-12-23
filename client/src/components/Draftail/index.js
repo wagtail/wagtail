@@ -5,6 +5,7 @@ import {
   DraftailEditor,
   InlineToolbar,
   MetaToolbar,
+  serialiseEditorStateToRaw,
 } from 'draftail';
 import React from 'react';
 import ReactDOM from 'react-dom';
@@ -21,6 +22,7 @@ import Icon from '../Icon/Icon';
 import { InputNotFoundError } from '../Widget/index';
 
 import CommentableEditor, {
+  serialiseEditorContentWithoutComments,
   splitState,
 } from './CommentableEditor/CommentableEditor';
 import EditorFallback from './EditorFallback/EditorFallback';
@@ -332,6 +334,23 @@ class BoundDraftailWidget {
 
   getState() {
     return this.input.draftailEditor.getEditorState();
+  }
+
+  getDuplicatedState() {
+    if (!this.input.draftailEditor) {
+      return this.getValue();
+    }
+
+    // Use the live content so edits are copied even before the input is updated.
+    const state = this.getState();
+    const rawContent =
+      window.comments?.commentApp && window.comments.getContentPath(this.input)
+        ? serialiseEditorContentWithoutComments(
+            state,
+            this.options.inlineStyles || [],
+          )
+        : serialiseEditorStateToRaw(state);
+    return JSON.stringify(rawContent);
   }
 
   setState(editorState) {

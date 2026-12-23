@@ -159,6 +159,19 @@ describe('telepath: wagtail.blocks.FieldBlock', () => {
     expect(state).toEqual('state: The widget - the-prefix');
   });
 
+  test('getDuplicatedState() falls back to the widget state', () => {
+    expect(boundBlock.getDuplicatedState()).toEqual(
+      'state: The widget - the-prefix',
+    );
+  });
+
+  test('getDuplicatedState() uses the widget duplication hook when available', () => {
+    boundBlock.widget.getDuplicatedState = jest.fn(() => 'duplicated state');
+
+    expect(boundBlock.getDuplicatedState()).toEqual('duplicated state');
+    expect(getState).not.toHaveBeenCalled();
+  });
+
   test('setState() calls widget setState()', () => {
     boundBlock.setState('Test changed state');
     expect(setState.mock.calls.length).toBe(1);
