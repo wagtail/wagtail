@@ -7,14 +7,15 @@ from django.conf.locale import LANG_INFO
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import F
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.test.utils import override_settings
 from django.urls import reverse
 from django.utils import timezone, translation
 from freezegun import freeze_time
 from openpyxl import load_workbook
 
-from wagtail.admin.views.mixins import ExcelDateFormatter
+from wagtail.admin.ui.tables import Column
+from wagtail.admin.views.mixins import ExcelDateFormatter, SpreadsheetExportMixin
 from wagtail.admin.views.reports import page_types_usage
 from wagtail.admin.views.reports.audit_logging import LogEntriesView
 from wagtail.models import (
@@ -818,6 +819,17 @@ class TestFilteredLogEntriesView(PageFixturesMixin, BaseReportViewTestCase):
 class TestFilteredLogEntriesResultsView(TestFilteredLogEntriesView):
     url_name = "wagtailadmin_reports:site_history_results"
     results_only = True
+
+
+class TestSpreadsheetExportMixin(SimpleTestCase):
+    def test_custom_field_preprocess_by_column_name(self):
+        view = SpreadsheetExportMixin()
+        column = Column("headline", accessor="title")
+        view.custom_field_preprocess = {"headline": {view.FORMAT_CSV: str.upper}}
+
+        self.assertEqual(
+            view.preprocess_field_value(column, "Home", view.FORMAT_CSV), "HOME"
+        )
 
 
 class TestExcelDateFormatter(TestCase):
