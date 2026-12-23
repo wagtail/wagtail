@@ -18,6 +18,7 @@ Changelog
  * Fix: Prevent formula injection in XLSX export headings (Dishan Sarkar)
  * Fix: Add missing level-1 heading on snippet create/edit views (Hadi)
  * Fix: Use buttons rather than links for choose action in generic chooser, to prevent exposing JSON responses to end-users (Syogo Suganoya)
+ * Fix: Allow editing links in a duplicated rich text block before saving the page (Nachiket Roy, Thibaud Colas)
  * Docs: Add documentation for deploying with Docker (Anshu Raj Bisoyi)
  * Docs: Document `SECURE_REFERRER_POLICY` requirement for embeds (Syogo Suganoya)
  * Docs: Add guidelines on bug reports found through automated scanning (Matt Westcott)

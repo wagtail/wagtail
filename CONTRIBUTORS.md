@@ -1052,6 +1052,7 @@
 * Syogo Suganoya
 * Hadi
 * Alexei Izmailov
+* Nachiket Roy
 
 ## Translators
 
