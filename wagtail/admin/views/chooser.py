@@ -355,7 +355,10 @@ class BrowseView(View):
                     )
                     active_locale_id = selected_locale.pk
                 else:
-                    active_locale_id = Locale.get_active().pk
+                    try:
+                        active_locale_id = Locale.get_active().pk
+                    except (Locale.DoesNotExist, LookupError):
+                        active_locale_id = self.parent_page.locale_id
 
                 # we are at the Root level, so get the locales from the current pages
                 choose_url = reverse("wagtailadmin_choose_page")
