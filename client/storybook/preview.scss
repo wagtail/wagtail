@@ -12,7 +12,8 @@ body {
 h1,
 h2,
 code,
-textarea {
+// Only reset Storybook controls so textareas in stories keep the admin styles.
+:where(.docblock-argstable) textarea {
   all: revert;
 }
 

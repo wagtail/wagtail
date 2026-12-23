@@ -37,6 +37,7 @@ Changelog
  * Maintenance: Rewrite common ancestor path logic to eliminate use of `commonprefix` function deprecated in Python 3.15 (Akshat Pal)
  * Maintenance: Remove unused code from `SnippetViewSet` (Vignesh Komma)
  * Maintenance: Run the Python test suite on Windows in CI (Jake Howard)
+ * Maintenance: Fix comment textarea overflow in Storybook (Pratham Jaiswal, Thibaud Colas)
 
 
 8.1.2 (xx.xx.xxxx) - IN DEVELOPMENT
