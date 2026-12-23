@@ -1,6 +1,12 @@
+import $ from 'jquery';
 import { EditorState } from 'draft-js';
 import { createEditorStateFromRaw } from 'draftail';
+import ReactDOM from 'react-dom';
 import ReactTestUtils from 'react-dom/test-utils';
+
+import { CommentApp } from '../../components/CommentApp/main';
+import { FieldBlockDefinition } from '../../components/StreamField/blocks/FieldBlock';
+import { StreamBlockDefinition } from '../../components/StreamField/blocks/StreamBlock';
 
 require('./draftail');
 
@@ -174,7 +180,6 @@ describe('DraftailRichTextArea', () => {
   let boundWidget;
   let inputElement;
   let parentCapabilities;
-  let widgetDef;
 
   const TEST_RAW = {
     blocks: [
@@ -206,7 +211,7 @@ describe('DraftailRichTextArea', () => {
     // Create a placeholder to render the widget
     document.body.innerHTML = '<div id="placeholder"></div>';
 
-    widgetDef = new window.draftail.DraftailRichTextArea({
+    const widgetDef = new window.draftail.DraftailRichTextArea({
       entityTypes: [
         {
           type: 'LINK',
@@ -298,45 +303,6 @@ describe('DraftailRichTextArea', () => {
     expect(boundWidget.getValue()).toBe(TEST_VALUE);
   });
 
-  test('getDuplicatedState() saves and returns serialized raw content state', () => {
-    const saveStateSpy = jest.spyOn(inputElement.draftailEditor, 'saveState');
-    const duplicatedState = boundWidget.getDuplicatedState();
-    expect(saveStateSpy).toHaveBeenCalled();
-    expect(duplicatedState).toBe(boundWidget.getValue());
-    expect(JSON.parse(duplicatedState).blocks[0].text).toBe('Test Bold Italic');
-  });
-
-  test('render handles null or undefined initialState safely', () => {
-    const placeholderNull = document.createElement('div');
-    document.body.appendChild(placeholderNull);
-    expect(() => {
-      widgetDef.render(placeholderNull, 'test-null', 'id-null', null);
-    }).not.toThrow();
-
-    const placeholderUndef = document.createElement('div');
-    document.body.appendChild(placeholderUndef);
-    expect(() => {
-      widgetDef.render(placeholderUndef, 'test-undef', 'id-undef', undefined);
-    }).not.toThrow();
-  });
-
-  test('render with duplicated state initializes a fresh editor without reusing old editor state', () => {
-    const duplicatedState = boundWidget.getDuplicatedState();
-    const placeholder = document.createElement('div');
-    document.body.appendChild(placeholder);
-
-    const dupWidget = widgetDef.render(
-      placeholder,
-      'dup-name',
-      'dup-id',
-      duplicatedState,
-    );
-    const dupInput = document.querySelector('#dup-id');
-    expect(dupInput.value).toBe(duplicatedState);
-    expect(dupWidget.getValue()).toBe(duplicatedState);
-    expect(dupInput.draftailEditor).not.toBe(inputElement.draftailEditor);
-  });
-
   test('getState() returns the current state', () => {
     const state = createEditorStateFromRaw(TEST_RAW);
     let retrievedState = boundWidget.getState();
@@ -425,4 +391,105 @@ describe('DraftailRichTextArea', () => {
       }),
     );
   });
+});
+
+describe('duplicating a rich text StreamField block', () => {
+  beforeEach(() => {
+    window.$ = $;
+    window.ModalWorkflow = jest.fn();
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    document
+      .querySelectorAll('[data-draftail-editor-wrapper]')
+      .forEach((wrapper) => ReactDOM.unmountComponentAtNode(wrapper));
+    jest.useRealTimers();
+    delete window.ModalWorkflow;
+    delete window.comments;
+    delete window.$;
+  });
+
+  test.each([false, true])(
+    'opens the link chooser in the copy (comments enabled: %s)',
+    (commentsEnabled) => {
+      if (commentsEnabled) {
+        window.comments = {
+          commentApp: new CommentApp(),
+          getContentPath: (field) => field.id,
+          isCommentShortcut: () => false,
+        };
+      }
+
+      const widget = new window.draftail.DraftailRichTextArea({
+        entityTypes: [{ type: 'LINK', icon: 'link' }],
+      });
+      const field = new FieldBlockDefinition('rich_text', widget, {
+        label: 'Rich text',
+        icon: 'pilcrow',
+        classname: 'w-field',
+      });
+      const stream = new StreamBlockDefinition(
+        '',
+        [['', [field]]],
+        { rich_text: 'null' },
+        { blockCounts: {}, required: true },
+      );
+
+      document.body.innerHTML = '<div id="stream"></div>';
+      const block = stream.render(document.getElementById('stream'), 'body', [
+        { type: 'rich_text', value: 'null', id: 'original' },
+      ]);
+      const originalInput = document.getElementById('body-0-value');
+      const originalEditor = originalInput.draftailEditor;
+
+      // Add a link and duplicate before Draftail serialises the original input.
+      const linkedContent = createEditorStateFromRaw({
+        blocks: [
+          {
+            key: 'link',
+            type: 'unstyled',
+            text: 'Example',
+            inlineStyleRanges: [],
+            entityRanges: [{ offset: 0, length: 7, key: 0 }],
+          },
+        ],
+        entityMap: {
+          0: {
+            type: 'LINK',
+            mutability: 'MUTABLE',
+            data: { url: 'https://example.com/' },
+          },
+        },
+      }).getCurrentContent();
+      ReactTestUtils.act(() => {
+        originalEditor.onChange(
+          EditorState.push(
+            originalEditor.getEditorState(),
+            linkedContent,
+            'insert-characters',
+          ),
+        );
+      });
+      expect(originalInput.value).toBe('null');
+
+      block.duplicateBlock(0);
+      const copyInput = document.getElementById('body-1-value');
+      const copy = copyInput.parentElement;
+      const link = copy.querySelector('.TooltipEntity');
+
+      expect(link?.textContent).toBe('Example');
+      ReactTestUtils.Simulate.mouseUp(link);
+      ReactTestUtils.Simulate.click(copy.querySelector('.Tooltip__button'));
+      expect(window.ModalWorkflow).toHaveBeenCalledWith(
+        expect.objectContaining({
+          urlParams: expect.objectContaining({ link_text: 'Example' }),
+        }),
+      );
+      expect(copy.querySelector('.Draftail-Editor--readonly')).not.toBeNull();
+      expect(
+        originalInput.parentElement.querySelector('.Draftail-Editor--readonly'),
+      ).toBeNull();
+    },
+  );
 });

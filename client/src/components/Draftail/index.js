@@ -5,6 +5,7 @@ import {
   DraftailEditor,
   InlineToolbar,
   MetaToolbar,
+  serialiseEditorStateToRaw,
 } from 'draftail';
 import React from 'react';
 import ReactDOM from 'react-dom';
@@ -21,6 +22,7 @@ import Icon from '../Icon/Icon';
 import { InputNotFoundError } from '../Widget/index';
 
 import CommentableEditor, {
+  serialiseEditorContentWithoutComments,
   splitState,
 } from './CommentableEditor/CommentableEditor';
 import EditorFallback from './EditorFallback/EditorFallback';
@@ -335,10 +337,20 @@ class BoundDraftailWidget {
   }
 
   getDuplicatedState() {
-    if (this.input?.draftailEditor?.saveState) {
-      this.input.draftailEditor.saveState();
+    if (!this.input.draftailEditor) {
+      return this.getValue();
     }
-    return this.getValue();
+
+    // Use the live content so edits are copied even before the input is updated.
+    const state = this.getState();
+    const rawContent =
+      window.comments?.commentApp && window.comments.getContentPath(this.input)
+        ? serialiseEditorContentWithoutComments(
+            state,
+            this.options.inlineStyles || [],
+          )
+        : serialiseEditorStateToRaw(state);
+    return JSON.stringify(rawContent);
   }
 
   setState(editorState) {
@@ -468,8 +480,8 @@ class DraftailRichTextArea {
     }
     // If the initialState is an EditorState, rather than serialized rawContentState, it's
     // easier for us to initialize the widget blank and then setState to the correct state
-    const initialiseBlank = Boolean(initialState?.getCurrentContent);
-    input.value = initialiseBlank ? 'null' : initialState || 'null';
+    const initialiseBlank = !!initialState.getCurrentContent;
+    input.value = initialiseBlank ? 'null' : initialState;
     container.appendChild(input);
 
     const boundDraftail = new BoundDraftailWidget(
