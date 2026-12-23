@@ -27,6 +27,7 @@ Changelog
  * Docs: Document behaviour of `WAGTAILSIMPLETRANSLATION_SYNC_PAGE_TREE` under limited permissions (Matt Westcott)
  * Docs: Fix example code for `SlugInput` formatter argument (Harsh Dubey)
  * Docs: Document Content Security Policy (CSP) considerations for Wagtail sites (Chiemezuo Akujobi)
+ * Docs: Document how to send email from a site deployed on Fly.io and clarify that contact form emails are printed to the console in development (Harikrishna T P)
  * Maintenance: Ignore `cached_property` deprecation in project template tests on Django 6.2+ (Sage Abdullah)
  * Maintenance: Remove jQuery usage in the privacy switch (Naman Khandelwal, Sage Abdullah)
  * Maintenance: Migrate `FilteredSelect` widget from jQuery to Stimulus `RulesController` (`w-rules`) (LB (Ben) Johnston)

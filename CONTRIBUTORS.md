@@ -1054,6 +1054,7 @@
 * Alexei Izmailov
 * Nachiket Roy
 * Mashi
+* Harikrishna T P
 
 ## Translators
 
