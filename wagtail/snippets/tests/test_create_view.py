@@ -13,7 +13,7 @@ from django.utils.timezone import now
 from freezegun import freeze_time
 from taggit.models import Tag
 
-from wagtail.models import Locale, ModelLogEntry, Revision
+from wagtail.models import Locale, ModelLogEntry, Page, Revision
 from wagtail.signals import published
 from wagtail.snippets.action_menu import (
     ActionMenuItem,
@@ -21,6 +21,7 @@ from wagtail.snippets.action_menu import (
 )
 from wagtail.test.snippets.models import (
     FileUploadSnippet,
+    TranslatableSnippet,
 )
 from wagtail.test.testapp.models import (
     Advert,
@@ -626,6 +627,26 @@ class TestLocaleSelectorOnCreate(PageFixturesMixin, WagtailTestUtils, TestCase):
             response,
             f'<a href="{switch_to_english_url}" lang="en">',
         )
+
+    def test_create_when_default_locale_deleted(self):
+        en_locale = Locale.objects.get(language_code="en")
+        Page.objects.filter(depth__gt=1, locale=en_locale).delete()
+        en_locale.delete()
+
+        add_url = reverse("wagtailsnippets_snippetstests_translatablesnippet:add")
+        response = self.client.get(add_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["locale"], self.fr_locale)
+        self.assertNotContains(response, "Switch locales")
+
+        response = self.client.post(add_url, {"text": "French snippet"})
+        self.assertRedirects(
+            response,
+            reverse("wagtailsnippets_snippetstests_translatablesnippet:list")
+            + "?locale=fr",
+        )
+        snippet = TranslatableSnippet.objects.get(text="French snippet")
+        self.assertEqual(snippet.locale, self.fr_locale)
 
     @override_settings(WAGTAIL_I18N_ENABLED=False)
     def test_locale_selector_not_present_when_i18n_disabled(self):
