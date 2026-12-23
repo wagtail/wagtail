@@ -1226,7 +1226,11 @@ class SnippetViewSet(ModelViewSet):
 
     def register_model_check(self):
         def snippets_model_check(app_configs, **kwargs):
-            return check_panels_in_model(self.model, "snippets")
+            return check_panels_in_model(
+                self.model,
+                "snippets",
+                has_edit_handler=hasattr(self, "edit_handler"),
+            )
 
         checks.register(snippets_model_check, "panels")
 

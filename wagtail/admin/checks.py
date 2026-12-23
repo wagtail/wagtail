@@ -103,8 +103,13 @@ def inline_panel_model_panels_check(app_configs, **kwargs):
     return unique_errors
 
 
-def check_panels_in_model(cls, context="model"):
-    """Check panels configuration uses `panels` when `edit_handler` not in use."""
+def check_panels_in_model(cls, context="model", has_edit_handler=False):
+    """
+    Check panels configuration uses `panels` when `edit_handler` not in use.
+
+    Pass `has_edit_handler=True` if an `edit_handler` is defined somewhere other
+    than on the model, such as on a viewset.
+    """
     from wagtail.admin.panels import InlinePanel, PanelGroup
 
     Page = swapper.load_model("wagtailcore", "Page")
@@ -127,9 +132,9 @@ def check_panels_in_model(cls, context="model"):
                         )
                     )
 
-    if issubclass(cls, Page) or hasattr(cls, "edit_handler"):
+    if issubclass(cls, Page) or has_edit_handler or hasattr(cls, "edit_handler"):
         # Pages do not need to be checked for standalone tabbed_panel usage
-        # if edit_handler is used on any model, assume config is correct
+        # if edit_handler is used on any model or viewset, assume config is correct
         return errors
 
     tabbed_panels = [
