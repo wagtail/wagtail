@@ -45,6 +45,8 @@ export class Userbar extends HTMLElement {
   declare origin: string;
   declare axeConfig: WagtailAxeConfiguration | null;
   private annotations: InlineUserbar[] = [];
+  /** Element outlined from the checks dialog, outside of the preview panel. */
+  private highlighted: HTMLElement | null = null;
 
   connectedCallback() {
     const template = document.querySelector<HTMLTemplateElement>(
@@ -437,6 +439,7 @@ export class Userbar extends HTMLElement {
     };
 
     checkerTrigger?.addEventListener('click', toggleAxeResults);
+    this.dialog.on('hide', () => this.clearHighlight());
 
     await this.runAxe();
   }
@@ -480,6 +483,8 @@ export class Userbar extends HTMLElement {
       );
       if (annotation) {
         annotation.focusTarget();
+      } else if (!this.inPreviewPanel) {
+        this.highlightElement(selectorName);
       }
     };
 
@@ -529,12 +534,40 @@ export class Userbar extends HTMLElement {
     InlineUserbar.clearAnnotations(this.annotations);
     this.annotations = [];
 
-    if (!results.violations.length) return;
+    // Annotations are inserted into the page content, so only add them within
+    // the preview panel, never on the live site or in standalone previews.
+    if (!this.inPreviewPanel || !results.violations.length) return;
 
     this.annotations = InlineUserbar.createAnnotations(
       results.violations,
       config.messages,
     );
+  }
+
+  /** The server renders the userbar as hidden within the preview panel. */
+  get inPreviewPanel() {
+    return !!this.shadowRoot?.querySelector('aside[hidden]');
+  }
+
+  /** Scroll to an element with a content checker issue and outline it. */
+  private highlightElement(selector: string) {
+    this.clearHighlight();
+    const element = document.querySelector<HTMLElement>(selector);
+    if (!element) return;
+
+    this.highlighted = element;
+    element.style.scrollMargin = '6.25rem';
+    element.scrollIntoView();
+    element.style.outline = '1px solid #CD4444';
+    element.style.boxShadow = '0px 0px 12px 1px #FF0000';
+    element.focus();
+  }
+
+  private clearHighlight() {
+    if (!this.highlighted) return;
+    this.highlighted.style.outline = '';
+    this.highlighted.style.boxShadow = '';
+    this.highlighted = null;
   }
 
   get inCrossOriginIframe() {
@@ -593,6 +626,7 @@ export class Userbar extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this.clearHighlight();
     InlineUserbar.clearAnnotations(this.annotations);
     this.annotations = [];
     window.removeEventListener('message', this.handleMessage);
