@@ -36,6 +36,7 @@ Changelog
  * Maintenance: Add type annotation for `AbstractPage.can_create_at` (Kevin Lopez)
  * Maintenance: Rewrite common ancestor path logic to eliminate use of `commonprefix` function deprecated in Python 3.15 (Akshat Pal)
  * Maintenance: Remove unused code from `SnippetViewSet` (Vignesh Komma)
+ * Maintenance: Run the Python test suite on Windows in CI (Jake Howard)
 
 
 8.1.2 (xx.xx.xxxx) - IN DEVELOPMENT
