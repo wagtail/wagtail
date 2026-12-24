@@ -31,20 +31,20 @@ The list uses the same pagination envelope as every list endpoint, with `count` 
 
 Which pages appear depends on the access tier:
 
--   **Anonymous requests** see only publicly accessible pages: live, scoped to the request's site, and without any page view restrictions.
--   **Authenticated requests** see the pages the current user has change or publish permission for, which includes draft-only pages.
+- **Anonymous requests** see only publicly accessible pages: live, scoped to the request's site, and without any page view restrictions.
+- **Authenticated requests** see the pages the current user has change or publish permission for, which includes draft-only pages.
 
 ### Filters
 
 The list endpoint supports filtering, ordering, and searching through query parameters:
 
--   **`type`**: restrict to one or more page types, given as their Django model labels (for example `tests.BlogPage`). Repeat the parameter to request several types. Selecting exactly one type allows field filtering and ordering on that type's own fields, while multiple types filter by content type. List responses always use the compact base shape regardless of type.
--   **`ancestor_of`**: only pages that are ancestors of the given page.
--   **`child_of`**: only direct children of the given page. Pass `child_of=root` to filter relative to the site root.
--   **`descendant_of`**: only descendants of the given page. Pass `descendant_of=root` to filter to the whole tree under the root. Cannot be combined with `child_of`.
--   **`translation_of`**: only pages that are translations of the given page; the source page itself is excluded.
--   **`locale`**: a language code, for example `en` or `fr`, to restrict to a single locale.
--   **`site`**: restrict to a site, given by its hostname, port, site name, or ID.
+- **`type`**: restrict to one or more page types, given as their Django model labels (for example `tests.BlogPage`). Repeat the parameter to request several types. Selecting exactly one type allows field filtering and ordering on that type's own fields, while multiple types filter by content type. List responses always use the compact base shape regardless of type.
+- **`ancestor_of`**: only pages that are ancestors of the given page.
+- **`child_of`**: only direct children of the given page. Pass `child_of=root` to filter relative to the site root.
+- **`descendant_of`**: only descendants of the given page. Pass `descendant_of=root` to filter to the whole tree under the root. Cannot be combined with `child_of`.
+- **`translation_of`**: only pages that are translations of the given page; the source page itself is excluded.
+- **`locale`**: a language code, for example `en` or `fr`, to restrict to a single locale.
+- **`site`**: restrict to a site, given by its hostname, port, site name, or ID.
 
 The tree-relative and translation parameters use the referenced page as an anchor or source page. The referenced page does not need to appear in the filtered API results itself; for example, an unpublished parent can be used as the `child_of` or `descendant_of` anchor while the response includes any matching pages that are visible in the current access tier. Returned pages are still subject to the normal site, visibility, and permission filtering for the request.
 
@@ -62,9 +62,9 @@ curl "https://example.com/api/v3/pages/?type=tests.BlogPage&locale=fr&search=dra
 
 Beyond the structured filters above, you can filter on the page's own exposed database fields (any `api_fields` the project declares, such as `title` or `slug`) as exact-match query parameters, order by them, and run full-text search:
 
--   **Field filters**: for example `?title=Example` returns pages whose `title` equals the value.
--   **`order`**: order by a field, with a leading `-` for descending order (for example `?order=-first_published_at`). Repeat the parameter to order by several fields, or pass `?order=random` for random ordering. Random ordering cannot be combined with a non-zero `?offset`. Without `order`, pages are listed in the page tree order (the order editors can arrange child pages in).
--   **`search`**: full-text search over the page content, with `?search_operator=and` (all terms) or `?search_operator=or` (any term). This only works when [`WAGTAILAPI_SEARCH_ENABLED`](wagtailapi_settings) is set to `True`.
+- **Field filters**: for example `?title=Example` returns pages whose `title` equals the value.
+- **`order`**: order by a field, with a leading `-` for descending order (for example `?order=-first_published_at`). Repeat the parameter to order by several fields, or pass `?order=random` for random ordering. Random ordering cannot be combined with a non-zero `?offset`. Without `order`, pages are listed in the page tree order (the order editors can arrange child pages in).
+- **`search`**: full-text search over the page content, with `?search_operator=and` (all terms) or `?search_operator=or` (any term). This only works when [`WAGTAILAPI_SEARCH_ENABLED`](wagtailapi_settings) is set to `True`.
 
 ```sh
 # Blog pages ordered by title
@@ -87,8 +87,8 @@ The `/pages/{page_id}/` endpoint returns a single page, with the base fields plu
 
 Two query parameters control the response:
 
--   **`version`**: `live` (the default) returns the currently live page. `draft` returns the latest revision for an authenticated request.
--   **`rich_text_format`**: the output format for rich text fields, as described in [](api_v3_rich_text).
+- **`version`**: `live` (the default) returns the currently live page. `draft` returns the latest revision for an authenticated request.
+- **`rich_text_format`**: the output format for rich text fields, as described in [](api_v3_rich_text).
 
 (api_v3_pages_create)=
 
@@ -110,11 +110,11 @@ The request body is a discriminated union: `meta.type` selects the concrete page
 }
 ```
 
--   **`meta.type`**: the concrete page type, as its Django model label (for example `blog.BlogPage`).
--   **`meta.parent_id`**: the ID of the parent page, required to place the new page in the tree.
--   **`meta.action`**: optional. The only currently supported value is `publish`, which publishes the page as part of creation. Without it, the page is saved as a draft.
--   **`title`**: required.
--   **`slug`**: optional. When omitted, Wagtail generates a slug from the title, de-duplicating it against the page's siblings.
+- **`meta.type`**: the concrete page type, as its Django model label (for example `blog.BlogPage`).
+- **`meta.parent_id`**: the ID of the parent page, required to place the new page in the tree.
+- **`meta.action`**: optional. The only currently supported value is `publish`, which publishes the page as part of creation. Without it, the page is saved as a draft.
+- **`title`**: required.
+- **`slug`**: optional. When omitted, Wagtail generates a slug from the title, de-duplicating it against the page's siblings.
 
 ```sh
 curl -X POST "https://example.com/api/v3/pages/" \
@@ -133,14 +133,14 @@ A successful create returns `201` with the type-specific page detail. The creati
 
 Beyond `title`, `slug`, and the `meta` envelope, you can submit any of the following, subject to the page type's declared [`api_fields`](api_v3_fields):
 
--   Built-in writable page fields where present, for example `seo_title`, `search_description`, and `show_in_menus`;
--   Custom model fields the project exposes as writable API fields (declared `writable`);
--   StreamField values, as the internal list of blocks;
--   Rich text field values, using the input formats described in [](api_v3);
--   `ForeignKey` relations;
--   `ParentalManyToMany` fields;
--   Tag fields, as a list of tag names. A name can contain spaces and commas. As in the editor, a name containing a double quote (`"`) is split into separate tags;
--   InlinePanel / `ParentalKey` child relations whose child fields are also writable, including relations nested within a child, as described in [](api_v3_child_relations).
+- Built-in writable page fields where present, for example `seo_title`, `search_description`, and `show_in_menus`;
+- Custom model fields the project exposes as writable API fields (declared `writable`);
+- StreamField values, as the internal list of blocks;
+- Rich text field values, using the input formats described in [](api_v3);
+- `ForeignKey` relations;
+- `ParentalManyToMany` fields;
+- Tag fields, as a list of tag names. A name can contain spaces and commas. As in the editor, a name containing a double quote (`"`) is split into separate tags;
+- InlinePanel / `ParentalKey` child relations whose child fields are also writable, including relations nested within a child, as described in [](api_v3_child_relations).
 
 Each submitted field is validated against the page type's generated schema and its admin form, so the same validation, permission, revision, and audit behaviour as the editor applies.
 
@@ -150,8 +150,8 @@ The `/pages/{page_id}/` endpoint updates an existing page. It requires an authen
 
 `PATCH` is a partial update:
 
--   **`meta.type`**: optional. When omitted, the page's actual type is used.
--   Omitted fields and child relations are left unchanged.
+- **`meta.type`**: optional. When omitted, the page's actual type is used.
+- Omitted fields and child relations are left unchanged.
 
 ```sh
 curl -X PATCH "https://example.com/api/v3/pages/3/" \
@@ -200,10 +200,10 @@ The `/pages/{page_id}/revisions/` endpoint returns a paginated list of the page'
 
 Each entry includes the revision ID, object ID, creation time, authoring user ID, object string, and approved go-live time. The list can be filtered with query parameters:
 
--   `created_at_from` / `created_at_to`: restrict to revisions created within a time range.
--   `user_id`: revisions authored by a given user.
--   `approved_go_live_at_from` / `approved_go_live_at_to`: revisions with an approved go-live time in a range.
--   `object_str`: a substring match on the page's string representation when the revision was saved.
+- `created_at_from` / `created_at_to`: restrict to revisions created within a time range.
+- `user_id`: revisions authored by a given user.
+- `approved_go_live_at_from` / `approved_go_live_at_to`: revisions with an approved go-live time in a range.
+- `object_str`: a substring match on the page's string representation when the revision was saved.
 
 ### Revision detail
 
@@ -238,10 +238,10 @@ There is no separate endpoint to set or cancel a publication schedule; the publi
 
 `/pages/{page_id}/actions/copy/` copies the page and requires the page `add` permission. It accepts:
 
--   `destination_id`: where to place the copy; defaults to the page's current parent.
--   `recursive`: copy descendants too.
--   `keep_live`: whether the copy stays live (default `true`).
--   `slug` / `title`: overrides for the copy; a slug is otherwise generated to be collision-safe.
+- `destination_id`: where to place the copy; defaults to the page's current parent.
+- `recursive`: copy descendants too.
+- `keep_live`: whether the copy stays live (default `true`).
+- `slug` / `title`: overrides for the copy; a slug is otherwise generated to be collision-safe.
 
 ```json
 {
@@ -258,7 +258,7 @@ A successful copy returns `201` with the new page's detail.
 `/pages/{page_id}/actions/move/` moves the page and requires the page `change` permission. It needs `destination_id` and an optional `position`, one of `first-child`, `last-child`, `left`, `right`, `first-sibling`, or `last-sibling`:
 
 ```json
-{"destination_id": 12, "position": "last-child"}
+{ "destination_id": 12, "position": "last-child" }
 ```
 
 ### Revert
@@ -266,7 +266,7 @@ A successful copy returns `201` with the new page's detail.
 `/pages/{page_id}/actions/revert/` reverts the page to a previous revision, given by `revision_id`, and requires the page `change` permission:
 
 ```json
-{"revision_id": 41}
+{ "revision_id": 41 }
 ```
 
 Reverting creates a new draft revision based on the given one, without publishing. To make the reverted content live, publish afterwards.
@@ -283,13 +283,13 @@ Reverting creates a new draft revision based on the given one, without publishin
 
 `/pages/{page_id}/actions/copy_for_translation/` copies the page into another locale and requires [internationalization](internationalisation) to be enabled and the `submit_translation` permission. It accepts:
 
--   `locale`: the target language code, for example `fr` (required).
--   `copy_parents`: also copy the page's ancestor pages.
--   `alias`: create aliases rather than full copies.
--   `recursive`: include the page's subtree.
+- `locale`: the target language code, for example `fr` (required).
+- `copy_parents`: also copy the page's ancestor pages.
+- `alias`: create aliases rather than full copies.
+- `recursive`: include the page's subtree.
 
 ```json
-{"locale": "fr", "recursive": true}
+{ "locale": "fr", "recursive": true }
 ```
 
 A successful call returns `201` with the new translated page's detail.

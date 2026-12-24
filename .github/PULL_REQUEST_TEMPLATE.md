@@ -1,7 +1,7 @@
 <!-- For guidance on making a great pull request, be sure to check https://github.com/wagtail/wagtail/blob/main/.github/CONTRIBUTING.md -->
 
-
 <!-- Insert the issue number that you're fixing here, if any -->
+
 Fixes #...
 
 ### Description

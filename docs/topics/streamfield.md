@@ -104,9 +104,9 @@ For more control over the rendering of specific block types, each block object p
 
 In addition to using the built-in block types directly within StreamField, it's possible to construct new block types by combining sub-blocks in various ways. Examples of this could include:
 
--   An "image with caption" block consisting of an image chooser and a text field
--   A "related links" section, where an author can provide any number of links to other pages
--   A slideshow block, where each slide may be an image, text or video, arranged in any order
+- An "image with caption" block consisting of an image chooser and a text field
+- A "related links" section, where an author can provide any number of links to other pages
+- A slideshow block, where each slide may be an image, text or video, arranged in any order
 
 Once a new block type has been built up in this way, you can use it anywhere where a built-in block type would be used - including using it as a component for yet another block type. For example, you could define an image gallery block where each item is an "image with caption" block.
 
@@ -464,7 +464,6 @@ Within the template, the block value is accessible as the variable `value`:
 </div>
 ```
 
-
 Since `first_name`, `surname`, `photo`, and `biography` are defined as blocks in their own right, this could also be written as:
 
 ```html+django
@@ -538,7 +537,6 @@ Like Django's `{% include %}` tag, `{% include_block %}` also allows passing add
 ```
 
 The syntax `{% include_block my_block with foo="bar" only %}` is also supported, to specify that no variables from the parent template other than `foo` will be passed to the child template.
-
 
 (streamfield_block_id_context_variable)=
 

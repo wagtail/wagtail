@@ -32,25 +32,26 @@ A top-level StreamBlock value is a JSON array of blocks:
 
 The `value` representation depends on the block type:
 
--   **Nested StreamBlock** — a list of `{type, id, value}` blocks, recursively.
--   **ListBlock** — a plain list of the child block's values, without per-item `type` or `id`. On input, an item can also be given as `{"type": "item", "id": ..., "value": ...}`, which keeps its `id`.
--   **StructBlock** — an object keyed by the child block's field names.
--   **RichTextBlock** — rich text, using the input and output formats described in [](api_v3_rich_text).
--   **TableBlock** — an object with the following properties:
-    -   `data` (a list of rows, each a list of cell strings or `null`)
-    -   `table_header_choice` (`row`, `column`, `both`, or `neither`)
-    -   `first_row_is_table_header`
-    -   `first_col_is_header`
-    -   `table_caption` (optional)
-    -   `cell` (cell metadata such as `className`)
-    -   `mergeCells`
+- **Nested StreamBlock** — a list of `{type, id, value}` blocks, recursively.
+- **ListBlock** — a plain list of the child block's values, without per-item `type` or `id`. On input, an item can also be given as `{"type": "item", "id": ..., "value": ...}`, which keeps its `id`.
+- **StructBlock** — an object keyed by the child block's field names.
+- **RichTextBlock** — rich text, using the input and output formats described in [](api_v3_rich_text).
+- **TableBlock** — an object with the following properties:
+    - `data` (a list of rows, each a list of cell strings or `null`)
+    - `table_header_choice` (`row`, `column`, `both`, or `neither`)
+    - `first_row_is_table_header`
+    - `first_col_is_header`
+    - `table_caption` (optional)
+    - `cell` (cell metadata such as `className`)
+    - `mergeCells`
 
     On input, `first_row_is_table_header` and `first_col_is_header` are derived from `table_header_choice`.
--   **TypedTableBlock** — an object with the following properties:
-    -  `columns` (each with a `type` and a `heading`)
-    -  `rows` (each with a `values` list holding one value per column, in that column block's own representation)
-    -  `caption`
--   **Chooser and leaf blocks** (for example image and page choosers) — a scalar value such as the object's ID, or another widget-compatible value.
+
+- **TypedTableBlock** — an object with the following properties:
+    - `columns` (each with a `type` and a `heading`)
+    - `rows` (each with a `values` list holding one value per column, in that column block's own representation)
+    - `caption`
+- **Chooser and leaf blocks** (for example image and page choosers) — a scalar value such as the object's ID, or another widget-compatible value.
 
 Custom blocks can customise how they are read back through the API by [defining `get_api_representation()`](apiv2_streamfield_configuration), which takes precedence over the default representation.
 
@@ -60,12 +61,12 @@ The representation reflected in the OpenAPI schema is for documentation only. Va
 
 StreamField values are submitted as part of a page or snippet create or update, using the representation above. The following semantics apply:
 
--   Block IDs are optional on input. The `id` will be used if provided, otherwise it will be automatically generated.
--   Updating a page (a `PATCH` that includes the StreamField field) replaces the whole field value with what you submit.
-    -   This is not block-level patching: any blocks you omit are removed. To add, change, or remove individual blocks, submit the complete desired list.
--   Omitting the StreamField from an update leaves it unchanged.
--   An unknown block type in the submitted list returns `422`.
--   Values are validated by the block's form widget and `clean()` method.
+- Block IDs are optional on input. The `id` will be used if provided, otherwise it will be automatically generated.
+- Updating a page (a `PATCH` that includes the StreamField field) replaces the whole field value with what you submit.
+    - This is not block-level patching: any blocks you omit are removed. To add, change, or remove individual blocks, submit the complete desired list.
+- Omitting the StreamField from an update leaves it unchanged.
+- An unknown block type in the submitted list returns `422`.
+- Values are validated by the block's form widget and `clean()` method.
 
 Built-in blocks do not need any extra code to be writable, and nor do custom blocks based on `StreamBlock`, `ListBlock`, `StructBlock`, or `FieldBlock` (including chooser blocks).
 
@@ -87,11 +88,11 @@ Inline model relationships are exposed as a list of children within the parent's
 
 When the relation and its child fields are writable, these follow the same replace-as-a-whole rules as StreamField values. When you supply a child relation on update:
 
--   existing children whose primary key matches are edited in place, so an item read from the API can be sent back as-is;
--   existing children you omit from the list are deleted when the relation is supplied;
--   children with unmatched or missing primary keys are created;
--   for an orderable child model, the children are saved in the order they're submitted;
--   omitting the relation entirely leaves it untouched.
+- existing children whose primary key matches are edited in place, so an item read from the API can be sent back as-is;
+- existing children you omit from the list are deleted when the relation is supplied;
+- children with unmatched or missing primary keys are created;
+- for an orderable child model, the children are saved in the order they're submitted;
+- omitting the relation entirely leaves it untouched.
 
 Each submitted child item replaces that child's writable fields as a whole: a field you omit from an item is treated as empty, not left unchanged. Include all of an item's fields when editing it.
 
@@ -99,9 +100,9 @@ Each submitted child item replaces that child's writable fields as a whole: a fi
 
 A child model can have child relations of its own, similar to an `InlinePanel` defined on an `InlinePanel` child model. When listed in the child model's `api_fields`, these are included within each child item, and are written using the same rules, against that child's own existing children:
 
--   omitting a nested relation from an item leaves that child's existing nested children untouched, and gives a new child none;
--   supplying an empty list removes them;
--   deleting a child also deletes its nested children.
+- omitting a nested relation from an item leaves that child's existing nested children untouched, and gives a new child none;
+- supplying an empty list removes them;
+- deleting a child also deletes its nested children.
 
 Other reverse relations are only included at the top level of a page or snippet, not within child items.
 

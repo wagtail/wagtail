@@ -55,7 +55,7 @@ If your project uses a custom image model, refer to it with `get_image_model_str
 
 ## Using images in templates
 
-Wagtail provides a set of opinionated [image template tags](image_tag) to automatically convert source images into [multiple formats](multiple_formats) and [multiple sizes](responsive_images). Those generated images are called _renditions_, re-processed versions of an image for size, format, quality, or other transformations. 
+Wagtail provides a set of opinionated [image template tags](image_tag) to automatically convert source images into [multiple formats](multiple_formats) and [multiple sizes](responsive_images). Those generated images are called _renditions_, re-processed versions of an image for size, format, quality, or other transformations.
 
 For example, the [`picture` template tag](multiple_formats) will automatically create a `<picture>` element with multiple formats and sizes, letting the browser choose the one it prefers. For example:
 

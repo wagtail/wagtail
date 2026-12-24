@@ -101,4 +101,3 @@ The [routable pages](routable_page_mixin) feature can be set up to serve variati
 ### Members-only content with private pages
 
 Wagtail has built-in support for [private pages](private_pages), so you can create pages or whole sections of a site that are only accessible for logged-in users, or users in specific groups.
-

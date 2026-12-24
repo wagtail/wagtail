@@ -15,9 +15,9 @@ curl -H "Authorization: Bearer $TOKEN" "https://example.com/api/v3/schema/"
 ```json
 {
     "types": [
-        {"name": "wagtailcore.Page", "label": "page"},
-        {"name": "blog.BlogPage", "label": "blog page"},
-        {"name": "myapp.Advert", "label": "advert"}
+        { "name": "wagtailcore.Page", "label": "page" },
+        { "name": "blog.BlogPage", "label": "blog page" },
+        { "name": "myapp.Advert", "label": "advert" }
     ]
 }
 ```

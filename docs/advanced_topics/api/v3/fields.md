@@ -71,9 +71,9 @@ You can confirm the result for any model using [schema discovery](api_v3_schema)
 
 Every entry in `api_fields` is readable. An entry can name:
 
--   a model field, including `RichTextField`, `StreamField`, `ForeignKey`, `ParentalManyToManyField`, and tag fields;
--   a child relation, using the `related_name` of a `ParentalKey`, as described in [](api_v3_child_relations);
--   any other attribute of the model, such as a property, returned as-is and typed as any value in the schema.
+- a model field, including `RichTextField`, `StreamField`, `ForeignKey`, `ParentalManyToManyField`, and tag fields;
+- a child relation, using the `related_name` of a `ParentalKey`, as described in [](api_v3_child_relations);
+- any other attribute of the model, such as a property, returned as-is and typed as any value in the schema.
 
 The way each field type is represented is covered in [](api_v3_streamfield) and [](api_v3_rich_text).
 
@@ -81,9 +81,9 @@ The way each field type is represented is covered in [](api_v3_streamfield) and 
 
 An entry is writable only if:
 
--   it's declared as `APIField(..., writable=True)`. Plain string entries are always read-only;
--   it names a real, editable model field or child relation. Properties and other attributes are always read-only, even when marked as writable;
--   it doesn't use a `serializer`.
+- it's declared as `APIField(..., writable=True)`. Plain string entries are always read-only;
+- it names a real, editable model field or child relation. Properties and other attributes are always read-only, even when marked as writable;
+- it doesn't use a `serializer`.
 
 A writable child relation also requires the child model to declare at least one writable field of its own in its `api_fields`. Otherwise, Wagtail raises an `ImproperlyConfigured` error when generating the schema.
 

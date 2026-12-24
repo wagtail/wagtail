@@ -68,8 +68,8 @@ When [`WAGTAILDOCS_SERVE_METHOD`](wagtaildocs_serve_method) is `serve_view`, Wag
 
 The [background image example](rendition_background_position_style) and the [responsive embed template](responsive_embeds) both use inline `style` attributes. A nonce can authorize a `<style>` element, but it has no effect on a `style` attribute.
 
--   For background images, move the declarations into a `<style>` element in your page template and [configure a nonce](inv:django#csp-nonce-config) for `style-src`.
--   For responsive embeds, override `wagtailembeds/embed_frontend.html` to use CSS classes with aspect ratios defined in an external stylesheet. Wagtail renders this template without the request, so Django's `csp_nonce` context variable is unavailable there.
+- For background images, move the declarations into a `<style>` element in your page template and [configure a nonce](inv:django#csp-nonce-config) for `style-src`.
+- For responsive embeds, override `wagtailembeds/embed_frontend.html` to use CSS classes with aspect ratios defined in an external stylesheet. Wagtail renders this template without the request, so Django's `csp_nonce` context variable is unavailable there.
 
 If your embed provider uses an `<iframe>`, allow the origin of the frame in `frame-src`.
 
