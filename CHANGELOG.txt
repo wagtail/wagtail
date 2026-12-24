@@ -47,6 +47,7 @@ Changelog
  * Maintenance: Fix comment textarea overflow in Storybook (Pratham Jaiswal, Thibaud Colas)
  * Maintenance: Skip CircleCI browser tests for pull requests that only change Markdown or reStructuredText files under `docs/` (Siddheshwar Kadam)
  * Maintenance: Auto-format Markdown documentation with Prettier (Athava Sri Pavan)
+ * Maintenance: Update the security reporting policy and add a public issue form for moderate and low severity vulnerabilities (Matt Westcott)
 
 
 8.1.2 (xx.xx.xxxx) - IN DEVELOPMENT
