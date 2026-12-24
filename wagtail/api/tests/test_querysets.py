@@ -1,13 +1,14 @@
 from django.contrib.auth.models import AnonymousUser, Group
+from django.contrib.sessions.backends.base import SessionBase
 from django.test import RequestFactory, TestCase, override_settings
 
 from wagtail.api.querysets import get_public_pages_queryset
-from wagtail.models import Locale, Page, PageViewRestriction, Site
+from wagtail.models import Locale, PageViewRestriction, Site
 from wagtail.test.testapp.models import EventPage, SimplePage
-from wagtail.test.utils import WagtailTestUtils
+from wagtail.test.utils import Page, PageFixturesMixin, WagtailTestUtils
 
 
-class TestGetPublicPagesQueryset(WagtailTestUtils, TestCase):
+class TestGetPublicPagesQueryset(PageFixturesMixin, WagtailTestUtils, TestCase):
     fixtures = ["test.json"]
 
     def setUp(self):
@@ -17,7 +18,7 @@ class TestGetPublicPagesQueryset(WagtailTestUtils, TestCase):
     def _make_request(self, user=None, session=None):
         request = self.rf.get("/api/main/pages/")
         request.user = user if user is not None else AnonymousUser()
-        request.session = session if session is not None else {}
+        request.session = session if session is not None else SessionBase()
         return request
 
     def test_multiple_leaf_and_nested_restrictions(self):
