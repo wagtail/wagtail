@@ -90,7 +90,12 @@ class CopyPageForTranslationAction(BaseAction):
                         "You do not have permission to submit a translation for this page."
                     )
 
-        if self.user and not skip_permission_checks and self.copy_parents:
+        if (
+            self.user
+            and not skip_permission_checks
+            and (self.copy_parents or self.alias)
+        ):
+            destination_parent = None
             ancestors = (
                 self.page.get_ancestors(inclusive=False)
                 .exclude(depth=1)
@@ -98,13 +103,32 @@ class CopyPageForTranslationAction(BaseAction):
             )
             for ancestor in ancestors:
                 try:
-                    ancestor.get_translation(self.locale)
+                    destination_parent = ancestor.get_translation(self.locale)
                     break  # stop at the first translated ancestor
                 except ancestor.__class__.DoesNotExist:
-                    if not ancestor.permissions_for_user(self.user).can_edit():
+                    if (
+                        self.copy_parents
+                        and not ancestor.permissions_for_user(self.user).can_edit()
+                    ):
                         raise CopyPageForTranslationPermissionError(
                             "You do not have permission to copy the parent pages for translation."
                         ) from None
+
+            if self.alias:
+                if destination_parent is None:
+                    destination_parent = (
+                        self.page.get_ancestors(inclusive=False).filter(depth=1).first()
+                    )
+
+                if (
+                    destination_parent is not None
+                    and not destination_parent.specific.permissions_for_user(
+                        self.user
+                    ).can_publish_subpage()
+                ):
+                    raise CopyPageForTranslationPermissionError(
+                        "You do not have permission to publish a page at the destination."
+                    )
 
     def walk(self, current_page):
         for child_page in current_page.get_children():
