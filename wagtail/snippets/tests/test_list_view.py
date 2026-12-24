@@ -2,7 +2,7 @@ from django.contrib.admin.utils import quote
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
-from django.test import TestCase, TransactionTestCase, tag
+from django.test import RequestFactory, TestCase, TransactionTestCase, tag
 from django.test.utils import override_settings
 from django.urls import reverse
 from django.utils.timezone import now
@@ -10,8 +10,9 @@ from django.utils.timezone import now
 from wagtail import hooks
 from wagtail.admin.forms.search import SearchForm
 from wagtail.admin.staticfiles import versioned_static
+from wagtail.admin.views.generic.mixins import LocaleMixin
 from wagtail.admin.widgets.button import Button, ButtonWithDropdown, ListingButton
-from wagtail.models import Locale, ModelLogEntry
+from wagtail.models import Locale, ModelLogEntry, Page
 from wagtail.test.snippets.models import (
     NonAutocompleteSearchableSnippet,
     SearchableSnippet,
@@ -393,6 +394,47 @@ class TestLocaleFeaturesOnList(WagtailTestUtils, TestCase):
         # so the filters drilldown should not be present
         filters_drilldown = soup.select_one("#filters-drilldown")
         self.assertIsNone(filters_drilldown)
+
+    def test_locale_selector_when_default_locale_deleted(self):
+        Page.objects.filter(depth__gt=1).update(locale=self.fr_locale)
+        Locale.objects.get(language_code="en").delete()
+
+        response = self.client.get(self.list_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["locale"], self.fr_locale)
+
+        soup = self.get_soup(response.content)
+        self.assertIsNone(soup.select_one('input[name="locale"]'))
+
+        add_url = f"{self.add_url}?locale=fr"
+        add_buttons = soup.select(f'a[href="{add_url}"]')
+        self.assertEqual(len(add_buttons), 2)
+        self.assertContains(
+            response,
+            f"""<p>There are no translatable snippets to display.
+            Why not <a href="{add_url}">add one</a>?</p>""",
+            html=True,
+        )
+
+    def test_get_locale_when_language_code_unsupported(self):
+        view = LocaleMixin()
+        view.model = TranslatableSnippet
+        view.request = RequestFactory().get(self.list_url)
+
+        with override_settings(
+            LANGUAGE_CODE="xx",
+            WAGTAIL_CONTENT_LANGUAGES=[
+                ("en", "English"),
+                ("fr", "French"),
+            ],
+        ):
+            with self.assertRaises(LookupError):
+                Locale.get_default()
+            self.assertEqual(view.get_locale(), Locale.objects.get(language_code="en"))
+
+        Page.objects.all().delete()
+        Locale.objects.all().delete()
+        self.assertIsNone(view.get_locale())
 
     @override_settings(WAGTAIL_I18N_ENABLED=False)
     def test_locale_selector_not_present_when_i18n_disabled(self):

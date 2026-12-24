@@ -137,7 +137,10 @@ class LocaleMixin:
 
         if selected_locale := self.request.GET.get("locale"):
             return get_object_or_404(Locale, language_code=selected_locale)
-        return Locale.get_default()
+        try:
+            return Locale.get_default()
+        except (Locale.DoesNotExist, LookupError):
+            return Locale.objects.first()
 
     def get_translations(self):
         # Return a list of {"locale": Locale, "url": str} objects for available locales

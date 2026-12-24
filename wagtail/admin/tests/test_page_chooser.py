@@ -2008,3 +2008,73 @@ class TestPageChooserLocaleSelector(PageFixturesMixin, WagtailTestUtils, TestCas
 
         switch_to_french_url = self.get_choose_page_url(params=params + "&locale=fr")
         self.assertIn(escape(switch_to_french_url), html)
+
+    def test_locale_selector_in_root_view_when_default_locale_deleted(self):
+        en_locale = Locale.objects.get(language_code="en")
+        Page.objects.filter(depth__gt=1, locale=en_locale).delete()
+        en_locale.delete()
+
+        response = self.client.get(reverse("wagtailadmin_choose_page"))
+        self.assertEqual(response.status_code, 200)
+        html = response.json().get("html")
+
+        self.assertNotIn("data-locale-selector", html)
+        self.assertNotIn("locale=en", html)
+        self.assertIn("French", html)
+        self.assertIn(self.root_page_fr.title, html)
+
+    def test_locale_selector_in_root_view_with_multiple_remaining_locales(self):
+        with override_settings(
+            WAGTAIL_CONTENT_LANGUAGES=[
+                ("de", "German"),
+                ("en", "English"),
+                ("fr", "French"),
+            ]
+        ):
+            de_locale = Locale.objects.create(language_code="de")
+            self.root_page_fr.copy_for_translation(de_locale).save()
+            en_locale = Locale.objects.get(language_code="en")
+            Page.objects.filter(depth__gt=1, locale=en_locale).delete()
+            en_locale.delete()
+            # Ensure root node uses fr while de sorts alphabetically first
+            Page.objects.filter(depth=1).update(locale=self.fr_locale)
+
+            response = self.client.get(reverse("wagtailadmin_choose_page"))
+            self.assertEqual(response.status_code, 200)
+            html = response.json().get("html")
+
+            self.assertRegex(
+                html,
+                r"data-locale-selector[^<]+<button[^<]+<svg[^<]+<use[^<]+<\/use[^<]+<\/svg[^<]+French",
+            )
+            switch_to_german_url = self.get_choose_page_url(params="locale=de")
+            self.assertIn(
+                f'<a href="{switch_to_german_url}" data-locale-selector-link>',
+                html,
+            )
+            self.assertNotIn(
+                f'<a href="{self.get_choose_page_url(params="locale=fr")}" data-locale-selector-link>',
+                html,
+            )
+
+    @override_settings(
+        LANGUAGE_CODE="ja",
+        WAGTAIL_CONTENT_LANGUAGES=[
+            ("en", "English"),
+            ("fr", "French"),
+        ],
+    )
+    def test_locale_selector_in_root_view_when_language_code_unsupported(self):
+        with self.assertRaises(LookupError):
+            Locale.get_active()
+
+        response = self.client.get(reverse("wagtailadmin_choose_page"))
+        self.assertEqual(response.status_code, 200)
+        html = response.json().get("html")
+
+        self.assertRegex(html, self.LOCALE_SELECTOR_HTML)
+        switch_to_french_url = self.get_choose_page_url(params="locale=fr")
+        self.assertIn(
+            f'<a href="{switch_to_french_url}" data-locale-selector-link>',
+            html,
+        )

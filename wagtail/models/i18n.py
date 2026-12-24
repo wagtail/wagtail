@@ -361,7 +361,12 @@ class TranslatableMixin(models.Model):
                 .locale
             )
 
-        return Locale.get_default()
+        try:
+            return Locale.get_default()
+        except (Locale.DoesNotExist, LookupError):
+            if fallback_locale := Locale.objects.first():
+                return fallback_locale
+            raise
 
     @classmethod
     def get_translation_model(cls):

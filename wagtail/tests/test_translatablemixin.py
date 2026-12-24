@@ -5,7 +5,7 @@ from django.core import checks
 from django.db import models
 from django.test import TestCase, override_settings
 
-from wagtail.models import Locale
+from wagtail.models import Locale, Page
 from wagtail.test.i18n.models import (
     ClusterableTestModel,
     ClusterableTestModelChild,
@@ -268,3 +268,29 @@ class TestSystemChecks(TestCase):
             errors[0].hint,
             "Remove unique_together in favor of UniqueConstraint.",
         )
+
+
+class TestDefaultLocaleFallback(TestCase):
+    def test_falls_back_when_default_locale_does_not_exist(self):
+        fr_locale = Locale.objects.create(language_code="fr")
+        Page.objects.filter(depth__gt=1).delete()
+        Locale.objects.get(language_code="en").delete()
+
+        instance = make_test_instance(title="Fallback Model")
+        self.assertEqual(instance.locale, fr_locale)
+
+    @override_settings(LANGUAGE_CODE="ja")
+    def test_falls_back_when_default_language_code_is_unsupported(self):
+        en_locale = Locale.objects.get(language_code="en")
+        with self.assertRaises(LookupError):
+            Locale.get_default()
+
+        instance = make_test_instance(title="Unsupported Language Model")
+        self.assertEqual(instance.locale, en_locale)
+
+    def test_raises_when_no_locales_exist(self):
+        Page.objects.all().delete()
+        Locale.objects.all().delete()
+
+        with self.assertRaises(Locale.DoesNotExist):
+            make_test_instance(title="No Locale Model")
