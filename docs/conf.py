@@ -49,6 +49,9 @@ html_theme_options = {
         "&title=Docs:%20{title}%20-%20"
         f"&docs-section=-%20[{{title}}]({docs_url}{{pagename}}.html)"
     ),
+    "header_links": (
+        "wagtail.org|https://wagtail.org/, User guide|https://guide.wagtail.org/"
+    ),
     "footer_links": {
         "Wagtail": [
             ("wagtail.org", "https://wagtail.org/"),
