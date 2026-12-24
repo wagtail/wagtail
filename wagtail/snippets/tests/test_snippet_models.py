@@ -1,9 +1,16 @@
+from unittest import mock
+
 from django.core import checks
 from django.test import TestCase
 from django.urls import reverse
 
 from wagtail.admin.forms import WagtailAdminModelForm
-from wagtail.admin.panels import FieldPanel, get_edit_handler
+from wagtail.admin.panels import (
+    FieldPanel,
+    ObjectList,
+    TabbedInterface,
+    get_edit_handler,
+)
 from wagtail.snippets.models import SNIPPET_MODELS, register_snippet
 from wagtail.test.snippets.forms import FancySnippetForm
 from wagtail.test.snippets.models import (
@@ -110,3 +117,26 @@ There are no default tabs on non-Page models so there will be no\
 
         # clean up for future checks
         delattr(StandardSnippet, "content_panels")
+
+    def test_tabbed_panels_with_edit_handler_on_viewset(self):
+        """Checks should NOT warn if the viewset defines an edit_handler"""
+        content_panels = [FieldPanel("text")]
+        edit_handler = TabbedInterface([ObjectList(content_panels, heading="Content")])
+
+        # The edit handler is cached on the model, so make sure that the one
+        # defined here is picked up, and does not leak into other tests
+        StandardSnippet.get_edit_handler.cache_clear()
+        self.addCleanup(StandardSnippet.get_edit_handler.cache_clear)
+
+        with (
+            mock.patch.object(
+                StandardSnippet, "content_panels", content_panels, create=True
+            ),
+            mock.patch.object(
+                StandardSnippet.snippet_viewset,
+                "edit_handler",
+                edit_handler,
+                create=True,
+            ),
+        ):
+            self.assertEqual(self.get_checks_result(), [])
