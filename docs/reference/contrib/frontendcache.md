@@ -40,8 +40,8 @@ Set `WAGTAILFRONTENDCACHE_LANGUAGES` to a list of languages (typically equal to 
 
 Finally, make sure you have configured your frontend cache to accept PURGE requests:
 
--   [Varnish](https://varnish-cache.org/docs/3.0/tutorial/purging.html)
--   [Squid](https://wiki.squid-cache.org/SquidFaq/OperatingSquid#how-can-i-purge-an-object-from-my-cache)
+- [Varnish](https://varnish-cache.org/docs/3.0/tutorial/purging.html)
+- [Squid](https://wiki.squid-cache.org/SquidFaq/OperatingSquid#how-can-i-purge-an-object-from-my-cache)
 
 (frontendcache_cloudflare)=
 
@@ -109,7 +109,6 @@ Make sure the value doesn't exceed the number of URLs Cloudflare allows in a sin
 The `PURGE_BATCH_SIZE` parameter was added.
 ```
 
-
 (frontendcache_aws_cloudfront)=
 
 ### Amazon CloudFront
@@ -163,10 +162,10 @@ With [Azure CDN](https://azure.microsoft.com/en-gb/products/cdn/) you will need 
 
 The third-party dependencies of this backend are:
 
-| PyPI Package                                                           | Essential            | Reason                                                                                                                              |
-| ---------------------------------------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| [`azure-mgmt-cdn`](https://pypi.org/project/azure-mgmt-cdn/)           | Yes (v13.0 or above) | Interacting with the CDN service.                                                                                                   |
-| [`azure-identity`](https://pypi.org/project/azure-identity/)           | No                   | Obtaining credentials. It's optional if you want to specify your own credential using a `CREDENTIALS` setting (more details below). |
+| PyPI Package                                                                   | Essential            | Reason                                                                                                                              |
+| ------------------------------------------------------------------------------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| [`azure-mgmt-cdn`](https://pypi.org/project/azure-mgmt-cdn/)                   | Yes (v13.0 or above) | Interacting with the CDN service.                                                                                                   |
+| [`azure-identity`](https://pypi.org/project/azure-identity/)                   | No                   | Obtaining credentials. It's optional if you want to specify your own credential using a `CREDENTIALS` setting (more details below). |
 | [`azure-mgmt-subscription`](https://pypi.org/project/azure-mgmt-subscription/) | No                   | For obtaining the subscription ID. Redundant if you want to explicitly specify a `SUBSCRIPTION_ID` setting (more details below).    |
 
 ```{versionchanged} 8.0
@@ -177,9 +176,9 @@ Support for obtaining the default subscription ID via `azure-mgmt-resource` is d
 
 Add an item into the `WAGTAILFRONTENDCACHE` and set the `BACKEND` parameter to `wagtail.contrib.frontend_cache.backends.AzureCdnBackend`. This backend requires the following settings to be set:
 
--   `RESOURCE_GROUP_NAME` - the resource group that your CDN profile is in.
--   `CDN_PROFILE_NAME` - the profile name of the CDN service that you want to use.
--   `CDN_ENDPOINT_NAME` - the name of the endpoint you want to be purged.
+- `RESOURCE_GROUP_NAME` - the resource group that your CDN profile is in.
+- `CDN_PROFILE_NAME` - the profile name of the CDN service that you want to use.
+- `CDN_ENDPOINT_NAME` - the name of the endpoint you want to be purged.
 
 ```python
 WAGTAILFRONTENDCACHE = {
@@ -219,11 +218,11 @@ With [Azure Front Door](https://azure.microsoft.com/en-gb/products/frontdoor/) y
 
 The third-party dependencies of this backend are:
 
-| PyPI Package                                                             | Essential           | Reason                                                                                                                              |
-| ------------------------------------------------------------------------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| [`azure-mgmt-frontdoor`](https://pypi.org/project/azure-mgmt-frontdoor/) | Yes (v1.1 or above) | Interacting with the Front Door service.                                                                                            |
-| [`azure-identity`](https://pypi.org/project/azure-identity/)             | No                  | Obtaining credentials. It's optional if you want to specify your own credential using a `CREDENTIALS` setting (more details below). |
-| [`azure-mgmt-subscription`](https://pypi.org/project/azure-mgmt-subscription/)   | No                  | For obtaining the subscription ID. Redundant if you want to explicitly specify a `SUBSCRIPTION_ID` setting (more details below).    |
+| PyPI Package                                                                   | Essential           | Reason                                                                                                                              |
+| ------------------------------------------------------------------------------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| [`azure-mgmt-frontdoor`](https://pypi.org/project/azure-mgmt-frontdoor/)       | Yes (v1.1 or above) | Interacting with the Front Door service.                                                                                            |
+| [`azure-identity`](https://pypi.org/project/azure-identity/)                   | No                  | Obtaining credentials. It's optional if you want to specify your own credential using a `CREDENTIALS` setting (more details below). |
+| [`azure-mgmt-subscription`](https://pypi.org/project/azure-mgmt-subscription/) | No                  | For obtaining the subscription ID. Redundant if you want to explicitly specify a `SUBSCRIPTION_ID` setting (more details below).    |
 
 ```{versionchanged} 8.0
 Support for versions of `azure-mgmt-frontdoor` below 1.1 is deprecated and will be dropped in a future release.
@@ -233,8 +232,8 @@ Support for obtaining the default subscription ID via `azure-mgmt-resource` is d
 
 Add an item into the `WAGTAILFRONTENDCACHE` and set the `BACKEND` parameter to `wagtail.contrib.frontend_cache.backends.AzureFrontDoorBackend`. This backend requires the following settings to be set:
 
--   `RESOURCE_GROUP_NAME` - the resource group that your Front Door instance is part of.
--   `FRONT_DOOR_NAME` - your configured Front Door instance name.
+- `RESOURCE_GROUP_NAME` - the resource group that your Front Door instance is part of.
+- `FRONT_DOOR_NAME` - your configured Front Door instance name.
 
 ```python
 WAGTAILFRONTENDCACHE = {

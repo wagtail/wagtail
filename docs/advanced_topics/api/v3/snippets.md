@@ -16,11 +16,11 @@ The routes for a snippet model use the exact Django model label as the path segm
 
 Each registered snippet model has the following operations:
 
--   `GET /snippets/{type}/`: list snippets of the model.
--   `GET /snippets/{type}/{pk}/`: return one snippet.
--   `POST /snippets/{type}/`: create a snippet.
--   `PATCH /snippets/{type}/{pk}/`: update a snippet.
--   `DELETE /snippets/{type}/{pk}/`: delete a snippet.
+- `GET /snippets/{type}/`: list snippets of the model.
+- `GET /snippets/{type}/{pk}/`: return one snippet.
+- `POST /snippets/{type}/`: create a snippet.
+- `PATCH /snippets/{type}/{pk}/`: update a snippet.
+- `DELETE /snippets/{type}/{pk}/`: delete a snippet.
 
 ## Listing and viewing snippets
 
@@ -54,13 +54,13 @@ Similar to pages, the `meta.action` field for these operations can be set to `pu
 
 In addition to the default operations above, the capabilities a snippet exposes depend on the mixins its model uses:
 
-| Mixin | Added capability |
-| --- | --- |
-| `RevisionMixin` | revision list/detail + revert action |
-| `DraftStateMixin` | draft reads, `meta.action=publish`, publish/unpublish actions |
-| `TranslatableMixin` | locale/translation filtering + copy-for-translation |
-| `LockableMixin` | lock respected but no locking/unlocking via the API |
-| `WorkflowMixin` | workflow actions, status and history reads, see [](api_v3_workflows) |
+| Mixin               | Added capability                                                     |
+| ------------------- | -------------------------------------------------------------------- |
+| `RevisionMixin`     | revision list/detail + revert action                                 |
+| `DraftStateMixin`   | draft reads, `meta.action=publish`, publish/unpublish actions        |
+| `TranslatableMixin` | locale/translation filtering + copy-for-translation                  |
+| `LockableMixin`     | lock respected but no locking/unlocking via the API                  |
+| `WorkflowMixin`     | workflow actions, status and history reads, see [](api_v3_workflows) |
 
 Enabling each mixin will automatically register the endpoints for their relevant actions, such as: `publish`, `unpublish`, `revert`, `copy_for_translation`, `delete`, and the workflow transitions. This follows the [same action pattern as pages](api_v3_pages_actions).
 

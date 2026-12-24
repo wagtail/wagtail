@@ -34,9 +34,9 @@ Django templates, and Jinja2 templates rendered through Django, escape their out
 
 `get_response_media_type()` compares the request's `Accept` header with `response_media_types`:
 
--   The first item is the default. It is used when the client has no preference between the available types, as with `Accept: */*`, `Accept: text/*`, a typical browser `Accept` header, or no `Accept` header at all.
--   A client that prefers another item gets it: `Accept: text/markdown` returns `"text/markdown"`.
--   When the client accepts none of the available types, the default is used rather than returning an error.
+- The first item is the default. It is used when the client has no preference between the available types, as with `Accept: */*`, `Accept: text/*`, a typical browser `Accept` header, or no `Accept` header at all.
+- A client that prefers another item gets it: `Accept: text/markdown` returns `"text/markdown"`.
+- When the client accepts none of the available types, the default is used rather than returning an error.
 
 Wagtail adds `Vary: Accept` to every response from a page with more than one item in `response_media_types`, including its HTML responses. Pages with a single media type, which is the default, are not affected.
 
@@ -75,10 +75,10 @@ class BlogIndexPage(RoutablePageMixin, Page):
 
 Wagtail adds the `Vary` header in the view that serves pages, after `serve()` and any [`on_serve_page`](on_serve_page) hooks have run. It doesn't add it to:
 
--   Responses returned by [`before_serve_page`](before_serve_page) hooks. The password prompt and the login redirect for private pages are returned by an `on_serve_page` hook, so they do get the headers.
--   Previews in the admin.
--   Your own views that call `page.serve()` directly. Use Django's {func}`~django.utils.cache.patch_vary_headers` there.
--   Error pages, such as the 404 page, which are rendered by Django's error handlers rather than by a page. See [](varying_error_pages).
+- Responses returned by [`before_serve_page`](before_serve_page) hooks. The password prompt and the login redirect for private pages are returned by an `on_serve_page` hook, so they do get the headers.
+- Previews in the admin.
+- Your own views that call `page.serve()` directly. Use Django's {func}`~django.utils.cache.patch_vary_headers` there.
+- Error pages, such as the 404 page, which are rendered by Django's error handlers rather than by a page. See [](varying_error_pages).
 
 (varying_error_pages)=
 

@@ -40,7 +40,7 @@ MIDDLEWARE = [
 Wagtail depends on the default set of Django middleware modules, to cover basic security and functionality such as login sessions. One additional middleware module is provided:
 
 **`RedirectMiddleware`**  
- Wagtail provides a simple interface for adding arbitrary redirects to your site and this module makes it happen.
+Wagtail provides a simple interface for adding arbitrary redirects to your site and this module makes it happen.
 
 ## Apps (`settings.py`)
 
@@ -74,45 +74,45 @@ Wagtail requires several Django app modules, third-party apps, and defines sever
 ### Wagtail Apps
 
 **`wagtail`**  
- The core functionality of Wagtail, such as the `Page` class, the Wagtail tree, and model fields.
+The core functionality of Wagtail, such as the `Page` class, the Wagtail tree, and model fields.
 
 **`wagtail.admin`**  
- The administration interface for Wagtail, including page edit handlers.
+The administration interface for Wagtail, including page edit handlers.
 
 **`wagtail.documents`**  
- The Wagtail document content type.
+The Wagtail document content type.
 
 **`wagtail.snippets`**  
- Editing interface for non-Page models and objects. See [](Snippets).
+Editing interface for non-Page models and objects. See [](Snippets).
 
 **`wagtail.users`**  
- User editing interface.
+User editing interface.
 
 **`wagtail.images`**  
- The Wagtail image content type.
+The Wagtail image content type.
 
 **`wagtail.embeds`**  
- Module governing oEmbed and Embedly content in Wagtail rich text fields.
+Module governing oEmbed and Embedly content in Wagtail rich text fields.
 
 **`wagtail.search`**  
- Search framework for Page content. See [](wagtailsearch).
+Search framework for Page content. See [](wagtailsearch).
 
 **`wagtail.sites`**  
- Management UI for Wagtail sites.
+Management UI for Wagtail sites.
 
 **`wagtail.contrib.redirects`**  
- Admin interface for creating arbitrary redirects on your site.
+Admin interface for creating arbitrary redirects on your site.
 
 **`wagtail.contrib.forms`**  
- Models for creating forms on your pages and viewing submissions. See [Form builder](form_builder).
+Models for creating forms on your pages and viewing submissions. See [Form builder](form_builder).
 
 ### Third-Party Apps
 
 **`taggit`**  
- Tagging framework for Django. This is used internally within Wagtail for image and document tagging and is available for your own models as well. See [](tagging) for a Wagtail model recipe or the [Taggit Documentation](https://django-taggit.readthedocs.io/en/stable/).
+Tagging framework for Django. This is used internally within Wagtail for image and document tagging and is available for your own models as well. See [](tagging) for a Wagtail model recipe or the [Taggit Documentation](https://django-taggit.readthedocs.io/en/stable/).
 
 **`modelcluster`**  
- Extension of Django ForeignKey relation functionality, which is used in Wagtail pages for on-the-fly related object creation. For more information, see [](inline_panels) or [the django-modelcluster github project page](https://github.com/wagtail/django-modelcluster).
+Extension of Django ForeignKey relation functionality, which is used in Wagtail pages for on-the-fly related object creation. For more information, see [](inline_panels) or [the django-modelcluster github project page](https://github.com/wagtail/django-modelcluster).
 
 ## URL Patterns
 
@@ -138,10 +138,10 @@ urlpatterns = [
 
 This block of code for your project's `urls.py` does a few things:
 
--   Load the vanilla Django admin interface to `/django-admin/`
--   Load the Wagtail admin and its various apps
--   Dispatch any vanilla Django apps you're using other than Wagtail which require their own URL configuration (this is optional, since Wagtail might be all you need)
--   Lets Wagtail handle any further URL dispatching.
+- Load the vanilla Django admin interface to `/django-admin/`
+- Load the Wagtail admin and its various apps
+- Dispatch any vanilla Django apps you're using other than Wagtail which require their own URL configuration (this is optional, since Wagtail might be all you need)
+- Lets Wagtail handle any further URL dispatching.
 
 That's not everything you might want to include in your project's URL configuration, but it's what's necessary for Wagtail to flourish.
 

@@ -147,7 +147,7 @@ class TestServeVaryHeaders(PageFixturesMixin, TestCase):
         response = self.client.get("/events/", headers={"accept": "text/markdown"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "text/markdown; charset=utf-8")
-        self.assertEqual(response.content, b"# Events\n\nLook at our lovely events.")
+        self.assertEqual(response.content, b"# Events\n\nLook at our lovely events.\n")
         self.assertTrue(has_vary_header(response, "Accept"))
         self.assertTrue(has_vary_header(response, "X-Requested-With"))
 
@@ -321,7 +321,7 @@ class TestServeVaryHeadersWithCacheMiddleware(PageFixturesMixin, TestCase):
         )
         self.assertEqual(markdown_again["Content-Type"], "text/markdown; charset=utf-8")
         self.assertEqual(
-            markdown_again.content, b"# Events\n\nLook at our lovely events."
+            markdown_again.content, b"# Events\n\nLook at our lovely events.\n"
         )
 
     def test_cache_is_active(self):

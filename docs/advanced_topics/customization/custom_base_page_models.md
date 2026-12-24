@@ -213,9 +213,9 @@ Likewise, the [`wagtail.contrib.routable_page`](routable_page_mixin) app provide
 
 There are many scenarios where custom base page models are the right approach. Here are a few examples to illustrate:
 
--   Add a site-wide `include_in_sitemap` field to allow excluding arbitrary pages.
--   Set up an internal "Notes" field for CMS users to document their work directly in the CMS.
--   Site-wide [content personalization](content_personalization) where each page can be assigned a target audience or goal.
+- Add a site-wide `include_in_sitemap` field to allow excluding arbitrary pages.
+- Set up an internal "Notes" field for CMS users to document their work directly in the CMS.
+- Site-wide [content personalization](content_personalization) where each page can be assigned a target audience or goal.
 
 ## See also
 

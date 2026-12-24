@@ -1,6 +1,7 @@
 # General coding guidelines
 
 (use_of_generative_ai)=
+
 ## Use of generative AI
 
 AI assistance when working on Wagtail is permitted. Purely AI-generated contributions are not - if we wanted those, we would prompt an AI agent ourselves.
@@ -17,9 +18,9 @@ If you use AI to scan the codebase for bugs, please only report issues where you
 
 ### Acceptable uses
 
--  Gaining understanding of the existing Wagtail code
--  Assistance with written English for code comments, documentation and pull request descriptions
--  Supplementing contributor knowledge for code, tests, and documentation
+- Gaining understanding of the existing Wagtail code
+- Assistance with written English for code comments, documentation and pull request descriptions
+- Supplementing contributor knowledge for code, tests, and documentation
 
 ### Unacceptable uses
 
@@ -48,8 +49,8 @@ Where practical, try to adhere to the existing convention of file names within t
 
 Examples:
 
--   Django templates - `lower_snake_case.html`
--   Documentation - `lower_snake_case.md`
+- Django templates - `lower_snake_case.html`
+- Documentation - `lower_snake_case.md`
 
 ## Naming conventions
 

@@ -70,10 +70,10 @@ Read the [Django documentation](inv:django#connecting-to-specific-signals) for m
 
 This signal is emitted from a `Revision` when a revision of any model (including pages) is published.
 
--   `sender` - The model `class` of the published object.
--   `instance` - The specific `model` instance that was published.
--   `revision` - The `Revision` that was published.
--   `kwargs` - Any other arguments passed to `published.send().`
+- `sender` - The model `class` of the published object.
+- `instance` - The specific `model` instance that was published.
+- `revision` - The `Revision` that was published.
+- `kwargs` - Any other arguments passed to `published.send().`
 
 (signal_page_published)=
 
@@ -82,10 +82,10 @@ This signal is emitted from a `Revision` when a revision of any model (including
 This signal is emitted from a `Revision` when a page revision is published, similar to [`published`](signal_published).
 It is useful if you want to receive signals only for page publishing events, without having to specify the sender for each page model class.
 
--   `sender` - The page `class`.
--   `instance` - The specific `Page` instance.
--   `revision` - The `Revision` that was published.
--   `kwargs` - Any other arguments passed to `page_published.send()`.
+- `sender` - The page `class`.
+- `instance` - The specific `Page` instance.
+- `revision` - The `Revision` that was published.
+- `kwargs` - Any other arguments passed to `page_published.send()`.
 
 (signal_unpublished)=
 
@@ -93,9 +93,9 @@ It is useful if you want to receive signals only for page publishing events, wit
 
 This signal is emitted when any model instance (including pages) is unpublished.
 
--   `sender` - The model `class` of the unpublished object.
--   `instance` - The specific `model` instance that was unpublished.
--   `kwargs` - Any other arguments passed to `unpublished.send()`.
+- `sender` - The model `class` of the unpublished object.
+- `instance` - The specific `model` instance that was unpublished.
+- `kwargs` - Any other arguments passed to `unpublished.send()`.
 
 (signal_page_unpublished)=
 
@@ -104,9 +104,9 @@ This signal is emitted when any model instance (including pages) is unpublished.
 This signal is emitted from a `Page` when the page is unpublished, similar to [`unpublished`](signal_unpublished).
 It is useful if you want to receive signals only for page unpublishing events, without having to specify the sender for each page model class.
 
--   `sender` - The page `class`.
--   `instance` - The specific `Page` instance.
--   `kwargs` - Any other arguments passed to `page_unpublished.send()`
+- `sender` - The page `class`.
+- `instance` - The specific `Page` instance.
+- `kwargs` - Any other arguments passed to `page_unpublished.send()`
 
 ## Page operation signals
 
@@ -120,13 +120,13 @@ Subscribe to `post_page_move` if you need to know values AFTER database changes 
 
 The following arguments are emitted for both signals:
 
--   `sender` - The page `class`.
--   `instance` - The specific `Page` instance.
--   `parent_page_before` - The parent page of `instance` **before** moving.
--   `parent_page_after` - The parent page of `instance` **after** moving.
--   `url_path_before` - The value of `instance.url_path` **before** moving.
--   `url_path_after` - The value of `instance.url_path` **after** moving.
--   `kwargs` - Any other arguments passed to `pre_page_move.send()` or `post_page_move.send()`.
+- `sender` - The page `class`.
+- `instance` - The specific `Page` instance.
+- `parent_page_before` - The parent page of `instance` **before** moving.
+- `parent_page_after` - The parent page of `instance` **after** moving.
+- `url_path_before` - The value of `instance.url_path` **before** moving.
+- `url_path_after` - The value of `instance.url_path` **after** moving.
+- `kwargs` - Any other arguments passed to `pre_page_move.send()` or `post_page_move.send()`.
 
 Additionally, `post_page_move` receives `instance_before`, which is the specific `Page` instance from before the move (as passed as `instance` to `pre_page_move`).
 
@@ -165,9 +165,9 @@ This signal is emitted from a `Page` when a change to its slug is published.
 
 The following arguments are emitted by this signal:
 
--   `sender` - The page `class`.
--   `instance` - The updated (and saved), specific `Page` instance.
--   `instance_before` - A copy of the specific `Page` instance from **before** the changes were saved.
+- `sender` - The page `class`.
+- `instance` - The updated (and saved), specific `Page` instance.
+- `instance_before` - A copy of the specific `Page` instance from **before** the changes were saved.
 
 (init_new_page_signal)=
 
@@ -177,9 +177,9 @@ This signal is emitted from a `CreateView` when a new page is initialized in the
 
 It's useful for pre-populating the page form programmatically when default values are not sufficient.
 
--   `sender` - `CreateView`
--   `page` - The new page instance
--   `parent_page` - The parent page of the new page
+- `sender` - `CreateView`
+- `page` - The new page instance
+- `parent_page` - The parent page of the new page
 
 Here's an example of how to use this signal to pre-populate a new page's title using the page's parent's title as a prefix:
 
@@ -197,7 +197,6 @@ init_new_page.connect(prepopulate_page)
 
 For more complex customizations of the page creation and editing forms, see [](custom_edit_handler_forms).
 
-
 ## Workflow signals
 
 The following signals apply to pages and [snippets with workflows enabled](wagtailsnippets_enabling_workflows).
@@ -206,73 +205,73 @@ The following signals apply to pages and [snippets with workflows enabled](wagta
 
 This signal is emitted from a `WorkflowState` when a model is submitted to a workflow.
 
--   `sender` - `WorkflowState`
--   `instance` - The specific `WorkflowState` instance.
--   `user` - The user who submitted the workflow
--   `kwargs` - Any other arguments passed to `workflow_submitted.send()`
+- `sender` - `WorkflowState`
+- `instance` - The specific `WorkflowState` instance.
+- `user` - The user who submitted the workflow
+- `kwargs` - Any other arguments passed to `workflow_submitted.send()`
 
 ### `workflow_rejected`
 
 This signal is emitted from a `WorkflowState` when a model is rejected from a workflow.
 
--   `sender` - `WorkflowState`
--   `instance` - The specific `WorkflowState` instance.
--   `user` - The user who rejected the workflow
--   `kwargs` - Any other arguments passed to `workflow_rejected.send()`
+- `sender` - `WorkflowState`
+- `instance` - The specific `WorkflowState` instance.
+- `user` - The user who rejected the workflow
+- `kwargs` - Any other arguments passed to `workflow_rejected.send()`
 
 ### `workflow_approved`
 
 This signal is emitted from a `WorkflowState` when a model's workflow completes successfully.
 
--   `sender` - `WorkflowState`
--   `instance` - The specific `WorkflowState` instance.
--   `user` - The user who last approved the workflow
--   `kwargs` - Any other arguments passed to `workflow_approved.send()`
+- `sender` - `WorkflowState`
+- `instance` - The specific `WorkflowState` instance.
+- `user` - The user who last approved the workflow
+- `kwargs` - Any other arguments passed to `workflow_approved.send()`
 
 ### `workflow_cancelled`
 
 This signal is emitted from a `WorkflowState` when a model's workflow is cancelled.
 
--   `sender` - `WorkflowState`
--   `instance` - The specific `WorkflowState` instance.
--   `user` - The user who cancelled the workflow
--   `kwargs` - Any other arguments passed to `workflow_cancelled.send()`
+- `sender` - `WorkflowState`
+- `instance` - The specific `WorkflowState` instance.
+- `user` - The user who cancelled the workflow
+- `kwargs` - Any other arguments passed to `workflow_cancelled.send()`
 
 ### `task_submitted`
 
 This signal is emitted from a `TaskState` when a model is submitted to a task.
 
--   `sender` - `TaskState`
--   `instance` - The specific `TaskState` instance.
--   `user` - The user who submitted the page to the task
--   `kwargs` - Any other arguments passed to `task_submitted.send()`
+- `sender` - `TaskState`
+- `instance` - The specific `TaskState` instance.
+- `user` - The user who submitted the page to the task
+- `kwargs` - Any other arguments passed to `task_submitted.send()`
 
 ### `task_rejected`
 
 This signal is emitted from a `TaskState` when a model is rejected from a task.
 
--   `sender` - `TaskState`
--   `instance` - The specific `TaskState` instance.
--   `user` - The user who rejected the task
--   `kwargs` - Any other arguments passed to `task_rejected.send()`
+- `sender` - `TaskState`
+- `instance` - The specific `TaskState` instance.
+- `user` - The user who rejected the task
+- `kwargs` - Any other arguments passed to `task_rejected.send()`
 
 ### `task_approved`
 
 This signal is emitted from a `TaskState` when a model's task is approved
 
--   `sender` - `TaskState`
--   `instance` - The specific `TaskState` instance.
--   `user` - The user who approved the task
--   `kwargs` - Any other arguments passed to `task_approved.send()`
+- `sender` - `TaskState`
+- `instance` - The specific `TaskState` instance.
+- `user` - The user who approved the task
+- `kwargs` - Any other arguments passed to `task_approved.send()`
 
 ### `task_cancelled`
 
 This signal is emitted from a `TaskState` when a model's task is cancelled.
 
--   `sender` - `TaskState`
--   `instance` - The specific `TaskState` instance.
--   `user` - The user who cancelled the task
--   `kwargs` - Any other arguments passed to `task_cancelled.send()`
+- `sender` - `TaskState`
+- `instance` - The specific `TaskState` instance.
+- `user` - The user who cancelled the task
+- `kwargs` - Any other arguments passed to `task_cancelled.send()`
 
 ## Translation signals
 
@@ -282,6 +281,6 @@ This signal is emitted from `CopyForTranslationAction` or `CopyPageForTranslatio
 
 A translatable model is a model that implements the [TranslatableMixin](wagtail.models.TranslatableMixin).
 
--   `sender` - `CopyForTranslationAction` or `CopyPageForTranslationAction`
--   `source_obj` - The source object
--   `target_obj` - The copy of the source object in the new locale
+- `sender` - `CopyForTranslationAction` or `CopyPageForTranslationAction`
+- `source_obj` - The source object
+- `target_obj` - The copy of the source object in the new locale
