@@ -332,6 +332,23 @@ class TestBackendConfiguration(SimpleTestCase):
         """Test that `HTTPBackend.purge` works when urlopen succeeds"""
         self._test_http_with_side_effect(urlopen_side_effect=None)
 
+    @mock.patch("wagtail.contrib.frontend_cache.backends.http.urlopen")
+    def test_http_encodes_non_ascii_urls(self, urlopen_mock):
+        """Test that `HTTPBackend.purge` percent-encodes URLs exactly once"""
+        backend = HTTPBackend({"LOCATION": "http://localhost:8000"})
+        encoded_url = "http://localhost:8000/caf%C3%A9/?tag=th%C3%A9"
+
+        for url in [
+            "http://www.wagtail.org/café/?tag=thé",
+            "http://www.wagtail.org/caf%C3%A9/?tag=th%C3%A9",
+        ]:
+            with self.subTest(url=url):
+                urlopen_mock.reset_mock()
+                backend.purge(url)
+                urlopen_mock.assert_called_once()
+                (purge_request,) = urlopen_mock.call_args.args
+                self.assertEqual(purge_request.full_url, encoded_url)
+
     def test_http_httperror(self):
         """Test that `HTTPBackend.purge` can handle `HTTPError`"""
         http_error = HTTPError(

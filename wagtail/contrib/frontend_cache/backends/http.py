@@ -3,6 +3,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
+from django.utils.encoding import iri_to_uri
+
 from wagtail import __version__
 
 from .base import BaseBackend
@@ -33,15 +35,19 @@ class HTTPBackend(BaseBackend):
         if url_parsed.port:
             host += ":" + str(url_parsed.port)
 
+        # Redirects pass their path unencoded, but an HTTP request line has to be ASCII.
+        # iri_to_uri leaves URLs that are already percent-encoded unchanged.
         request = PurgeRequest(
-            url=urlunsplit(
-                [
-                    self.cache_scheme,
-                    self.cache_netloc,
-                    url_parsed.path,
-                    url_parsed.query,
-                    url_parsed.fragment,
-                ]
+            url=iri_to_uri(
+                urlunsplit(
+                    [
+                        self.cache_scheme,
+                        self.cache_netloc,
+                        url_parsed.path,
+                        url_parsed.query,
+                        url_parsed.fragment,
+                    ]
+                )
             ),
             headers={
                 "Host": host,
