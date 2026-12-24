@@ -101,6 +101,7 @@ docs = [
   "sphinxcontrib-spelling>=8,<9",
   "Sphinx>=8.2",
   "sphinx-autobuild>=0.6.0",
+  "sphinx-design>=0.7",
   "sphinx-wagtail-theme @ git+https://github.com/wagtail/sphinx-wagtail-theme.git@theme-overhaul",
   "myst_parser>=4.0.0,<6",
   "sphinx_llm>=0.2.1",

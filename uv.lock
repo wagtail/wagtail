@@ -2774,6 +2774,20 @@ wheels = [
 ]
 
 [[package]]
+name = "sphinx-design"
+version = "0.8.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "sphinx", version = "9.0.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "sphinx", version = "9.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.12.*'" },
+    { name = "sphinx", version = "9.2.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/b0/c3/5d0f3aff52337edea9fe1d3f35ecba8a235b0490afb185544299a03a97d0/sphinx_design-0.8.0.tar.gz", hash = "sha256:57fa4d96378525122947ab6109c6e490190e3119dc10f3e3adf6b71444bf3bb4", size = 2254778, upload-time = "2026-11-10T17:16:39.673Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b9/9a/e929b7fb9497d8e12bcda1777a7076f7c38d644216e91665bcfff6cab90d/sphinx_design-0.8.0-py3-none-any.whl", hash = "sha256:861fecb064c3da5ff48031a237692ccb7c2e671f8c4aa84d4b9eef3cb8fd9c91", size = 2288922, upload-time = "2026-11-10T17:16:37.538Z" },
+]
+
+[[package]]
 name = "sphinx-llm"
 version = "1.1.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2825,7 +2839,7 @@ wheels = [
 [[package]]
 name = "sphinx-wagtail-theme"
 version = "7.0.0.dev0"
-source = { git = "https://github.com/wagtail/sphinx-wagtail-theme.git?rev=theme-overhaul#8b4b21664dc2216392eab72bce7aa8b077c07271" }
+source = { git = "https://github.com/wagtail/sphinx-wagtail-theme.git?rev=theme-overhaul#04879dadae8d713fdd8889fa0dd3c9774b7d95ea" }
 dependencies = [
     { name = "pydata-sphinx-theme" },
     { name = "sphinx", version = "9.0.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -3212,6 +3226,7 @@ docs = [
     { name = "sphinx", version = "9.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.12.*'" },
     { name = "sphinx", version = "9.2.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
     { name = "sphinx-autobuild" },
+    { name = "sphinx-design" },
     { name = "sphinx-llm" },
     { name = "sphinx-wagtail-theme" },
     { name = "sphinxcontrib-httpdomain" },
@@ -3283,6 +3298,7 @@ requires-dist = [
     { name = "semgrep", marker = "extra == 'testing'", specifier = "==1.187.0" },
     { name = "sphinx", marker = "extra == 'docs'", specifier = ">=8.2" },
     { name = "sphinx-autobuild", marker = "extra == 'docs'", specifier = ">=0.6.0" },
+    { name = "sphinx-design", marker = "extra == 'docs'", specifier = ">=0.7" },
     { name = "sphinx-llm", marker = "extra == 'docs'", specifier = ">=0.2.1" },
     { name = "sphinx-wagtail-theme", marker = "extra == 'docs'", git = "https://github.com/wagtail/sphinx-wagtail-theme.git?rev=theme-overhaul" },
     { name = "sphinxcontrib-httpdomain", marker = "extra == 'docs'", specifier = ">=1.5.0" },

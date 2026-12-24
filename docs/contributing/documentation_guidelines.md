@@ -625,6 +625,58 @@ This will be visible when expanding the content.
 
 </details>
 
+### Tabs
+
+Use [tabs](https://sphinx-design.readthedocs.io/en/latest/tabs.html) for instructions that differ between operating systems, where readers only need one of the alternatives. Use the same `sync-group` and `sync` values across the documentation, so that the selected tab applies to all instructions. Do not put headings inside tabs.
+
+``````md
+`````{tab-set}
+:sync-group: os
+
+````{tab-item} GNU/Linux or macOS
+:sync: posix
+
+```sh
+source env/bin/activate
+```
+````
+
+````{tab-item} Windows
+:sync: windows
+
+```doscon
+env\Scripts\activate
+```
+````
+`````
+``````
+
+<details>
+
+<summary>Rendered output</summary>
+
+`````{tab-set}
+:sync-group: os
+
+````{tab-item} GNU/Linux or macOS
+:sync: posix
+
+```sh
+source env/bin/activate
+```
+````
+
+````{tab-item} Windows
+:sync: windows
+
+```doscon
+env\Scripts\activate
+```
+````
+`````
+
+</details>
+
 ## Formatting to avoid
 
 There is some formatting in the documentation which is technically supported, but we recommend avoiding unless there is a clear necessity.

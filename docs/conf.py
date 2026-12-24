@@ -133,6 +133,7 @@ extensions = [
     "sphinx.ext.intersphinx",
     "sphinx_copybutton",
     "myst_parser",
+    "sphinx_design",
     "sphinx_wagtail_theme",
     "sphinxcontrib.openapi",
     "sphinxcontrib.httpdomain",
