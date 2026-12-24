@@ -22,6 +22,7 @@ Changelog
  * Fix: Use buttons rather than links for choose action in generic chooser, to prevent exposing JSON responses to end-users (Syogo Suganoya)
  * Fix: Allow editing links in a duplicated rich text block before saving the page (Nachiket Roy, Thibaud Colas)
  * Fix: Remove the uploaded profile picture when selecting "Reset to default" in account settings (Mashi)
+ * Fix: Prevent duplicate width descriptors in responsive image srcset attributes (Tanmay Srivastava)
  * Docs: Add documentation for deploying with Docker (Anshu Raj Bisoyi)
  * Docs: Document `SECURE_REFERRER_POLICY` requirement for embeds (Syogo Suganoya)
  * Docs: Add guidelines on bug reports found through automated scanning (Matt Westcott)
