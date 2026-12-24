@@ -1055,6 +1055,7 @@
 * Nachiket Roy
 * Mashi
 * Harikrishna T P
+* Tanmay Srivastava
 
 ## Translators
 
