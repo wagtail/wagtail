@@ -265,7 +265,11 @@ class FeatureCompleteToyViewSet(ModelViewSet):
     index_view_class = FeatureCompleteToyIndexView
     list_display = ["name", BooleanColumn("is_cool"), UpdatedAtColumn()]
     list_filter = ["name", "release_date"]
-    list_export = ["name", "release_date", "is_cool"]
+    list_export = [
+        "name",
+        Column("release_date"),
+        BooleanColumn("cool", label="Is cool", accessor="is_cool"),
+    ]
     export_filename = "feature-complete-toys"
     export_headings = {"release_date": "Launch date"}
     list_per_page = 5

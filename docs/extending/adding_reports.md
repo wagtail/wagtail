@@ -120,6 +120,10 @@ The ``list_export`` attribute also supports dotted paths to access nested attrib
 
     list_export = ['author.name']
 
+You can also include :class:`~wagtail.admin.ui.tables.Column` instances in ``list_export``.
+Wagtail uses the column's ``label`` as the heading and calls ``get_value(instance)`` for each row.
+Use the column's ``name`` as the key in ``export_headings`` or ``custom_field_preprocess``.
+
 .. attribute:: export_headings
 
 (dictionary)

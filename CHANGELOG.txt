@@ -9,6 +9,7 @@ Changelog
  * Improve performance of Page queryset `public`, `not_public` and `private` methods (Mason Lyons)
  * Update Docker configuration to run migrations separately from server startup (Anshu Raj Bisoyi)
  * Update image and embed tooltips in rich text fields to match the inline toolbar (Pratham Jaiswal)
+ * Support `Column` instances in `list_export` on viewsets and reports (Abdelrahman Hamada)
  * Fix: Display translated text in the "Home" and "Snippets" breadcrumb items for snippet views (Shi Yao Wang)
  * Fix: Exclude the triggering user from workflow submission emails (Jeonghun Mun)
  * Fix: Require POST requests for XLSX/CSV export endpoints (Matt Westcott, Sage Abdullah)
