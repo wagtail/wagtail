@@ -50,6 +50,13 @@ html_theme_options = {
         "&title=Docs:%20{title}%20-%20"
         f"&docs-section=-%20[{{title}}]({docs_url}{{pagename}}.html)"
     ),
+    "search_engine": "pagefind",
+    "search_page_weights": {
+        # Show release notes below other pages in the search results.
+        "releases/*": 0.3,
+        # Except for the upgrading guide, which should have the normal rank.
+        "releases/upgrading": 1,
+    },
     # These are only shown when building with llms.txt, see below.
     "copy_page_prompt_url": "prompt.txt",
     "copy_page_links": (
