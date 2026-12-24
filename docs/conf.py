@@ -49,6 +49,11 @@ html_theme_options = {
         "&title=Docs:%20{title}%20-%20"
         f"&docs-section=-%20[{{title}}]({docs_url}{{pagename}}.html)"
     ),
+    # These are only shown when building with llms.txt, see below.
+    "copy_page_prompt_url": "prompt.txt",
+    "copy_page_links": (
+        "Agent skills|https://wagtail.org/ai/agent-skills-for-developers/"
+    ),
     "header_links": (
         "wagtail.org|https://wagtail.org/, User guide|https://guide.wagtail.org/"
     ),
@@ -182,9 +187,6 @@ llms_txt_full_build = True
 #   (https://github.com/liran-funaro/sphinx-markdown-builder/issues/42)
 # - toctree: the hidden toctree in deployment/index.md
 llms_txt_suppress_unknown_node_warnings = ["abbreviation", "toctree"]
-
-# Add any paths that contain templates here, relative to this directory.
-templates_path = ["_templates"]
 
 # The suffix of source filenames.
 source_suffix = {
