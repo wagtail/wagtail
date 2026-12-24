@@ -16,8 +16,8 @@ import sys
 from datetime import datetime
 
 import django
-import sphinx_wagtail_theme
 from sphinx.builders.html import StandaloneHTMLBuilder
+from sphinx_wagtail_theme.linkcode import github_linkcode_resolve
 
 from wagtail import VERSION, __version__
 
@@ -36,11 +36,83 @@ if rtd_version := os.environ.get("READTHEDOCS_VERSION", ""):
     base_path += f"/{rtd_version}"
 
 html_theme = "sphinx_wagtail_theme"
-html_theme_path = [sphinx_wagtail_theme.get_html_theme_path()]
+
+docs_url = os.environ.get(
+    "READTHEDOCS_CANONICAL_URL", "https://docs.wagtail.org/en/latest/"
+)
 
 html_theme_options = {
     "project_name": "Wagtail Documentation",
     "github_url": "https://github.com/wagtail/wagtail/blob/main/docs/",
+    # The parameters match the IDs of the fields in the issue template.
+    "report_issue_url": (
+        "https://github.com/wagtail/wagtail/issues/new?template=DOCUMENTATION.yml"
+        "&title=Docs:%20{title}%20-%20"
+        f"&docs-section=-%20[{{title}}]({docs_url}{{pagename}}.html)"
+    ),
+    "search_engine": "pagefind",
+    "search_page_weights": {
+        # Show release notes below other pages in the search results.
+        "releases/*": 0.3,
+        # Except for the upgrading guide, which should have the normal rank.
+        "releases/upgrading": 1,
+    },
+    # These are only shown when building with llms.txt, see below.
+    "copy_page_prompt_url": "prompt.txt",
+    "copy_page_links": (
+        "Agent skills|https://wagtail.org/ai/agent-skills-for-developers/"
+    ),
+    "header_links": (
+        "wagtail.org|https://wagtail.org/, User guide|https://guide.wagtail.org/"
+    ),
+    "footer_links": {
+        "Wagtail": [
+            ("wagtail.org", "https://wagtail.org/"),
+            ("About", "https://wagtail.org/about-wagtail/"),
+            ("Features", "https://wagtail.org/features/"),
+            ("Services", "https://wagtail.org/services/"),
+            ("Wagtail and AI", "https://wagtail.org/ai/"),
+            ("Accessibility", "https://wagtail.org/accessibility/"),
+            ("Sustainability", "https://wagtail.org/sustainability/"),
+            ("Security", "https://wagtail.org/security/"),
+            ("Showcase", "https://wagtail.org/showcase/"),
+        ],
+        "Resources": [
+            ("User guide", "https://guide.wagtail.org/"),
+            ("Learn Wagtail", "https://learnwagtail.com/"),
+            ("Packages", "https://wagtail.org/packages/"),
+            ("Headless Wagtail", "https://wagtail.org/headless/"),
+            ("Wagtail Localize", "https://wagtail.org/wagtail-localize/"),
+        ],
+        "Community": [
+            ("Blog", "https://wagtail.org/blog/"),
+            ("Get help", "https://wagtail.org/get-help/"),
+            ("FAQ", "https://wagtail.org/faqs/"),
+            ("This Week in Wagtail", "https://wagtail.org/newsletter/"),
+            ("Events", "https://wagtail.org/events/"),
+            ("Slack", "https://wagtail.org/slack"),
+            ("Made with Wagtail", "https://madewithwagtail.org/"),
+        ],
+        "Contributing": [
+            (
+                "Get involved",
+                "https://docs.wagtail.org/en/latest/contributing/index.html",
+            ),
+            ("Roadmap", "https://wagtail.org/roadmap/"),
+            ("GitHub", "https://github.com/wagtail/wagtail"),
+            ("Issues", "https://github.com/wagtail/wagtail/issues"),
+            ("Sponsor Wagtail", "https://wagtail.org/sponsor/"),
+        ],
+        "Socials": [
+            ("Bluesky", "https://bsky.app/profile/wagtail.org"),
+            ("Mastodon", "https://fosstodon.org/@wagtail"),
+            ("LinkedIn", "https://www.linkedin.com/company/wagtail-cms/"),
+            (
+                "YouTube",
+                "https://www.youtube.com/channel/UCXsuEmvisPzuJPaIdpVM0yg",
+            ),
+        ],
+    },
 }
 
 # If extensions (or modules to document with autodoc) are in another directory,
@@ -67,17 +139,26 @@ os.environ["DATABASE_ENGINE"] = "django.db.backends.sqlite3"
 extensions = [
     "sphinx.ext.autodoc",
     "sphinx.ext.intersphinx",
+    "sphinx.ext.linkcode",
     "sphinx_copybutton",
     "myst_parser",
+    "sphinx_design",
     "sphinx_wagtail_theme",
     "sphinxcontrib.openapi",
     "sphinxcontrib.httpdomain",
 ]
 
+# Link documented Python objects to their source code on GitHub.
+linkcode_resolve = github_linkcode_resolve(
+    "https://github.com/wagtail/wagtail", packages=["wagtail"]
+)
+
 autodoc_type_aliases = {
     "File": "django.core.files.File",
 }
 autodoc_member_order = "groupwise"
+
+toc_object_entries_show_parents = "hide"
 
 # Warn about all references where the target cannot be found.
 nitpicky = True
@@ -121,9 +202,6 @@ llms_txt_full_build = True
 #   (https://github.com/liran-funaro/sphinx-markdown-builder/issues/42)
 # - toctree: the hidden toctree in deployment/index.md
 llms_txt_suppress_unknown_node_warnings = ["abbreviation", "toctree"]
-
-# Add any paths that contain templates here, relative to this directory.
-templates_path = ["_templates"]
 
 # The suffix of source filenames.
 source_suffix = {
@@ -426,8 +504,6 @@ epub_copyright = copyright
 
 
 def setup(app):
-    app.add_js_file("js/banner.js")
-
     # Django-specific roles, from
     # https://github.com/django/django/blob/main/docs/_ext/djangodocs.py:
     app.add_crossref_type(

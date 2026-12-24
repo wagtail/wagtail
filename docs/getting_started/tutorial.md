@@ -16,45 +16,44 @@ View the [compatible versions of Python](compatible_django_python_versions) that
 
 To check if you have an appropriate version of Python 3, run the following command:
 
+`````{tab-set}
+:sync-group: os
+
+````{tab-item} GNU/Linux or macOS
+:sync: posix
+
 ```sh
 python --version
 # Or:
 python3 --version
-# **On Windows** (cmd.exe, with the Python Launcher for Windows):
+```
+````
+
+````{tab-item} Windows
+:sync: windows
+
+```doscon
 py --version
 ```
 
-If none of the preceding commands return a version number, or return a version lower than 3.11, then [install Python 3](https://www.python.org/downloads/).
+This uses the Python Launcher for Windows.
+````
+`````
+
+If you don't see a version number, or the version is lower than 3.11, then [install Python 3](https://www.python.org/downloads/).
 
 (virtual_environment_creation)=
 
 ### Create and activate a virtual environment
 
 This tutorial recommends using a virtual environment, which isolates installed dependencies from other projects.
-This tutorial uses [`venv`](inv:python#tutorial/venv), which is packaged with Python 3. On Ubuntu, it may be necessary to run `sudo apt install python3-venv` to install it.
+This tutorial uses [`venv`](inv:python#tutorial/venv), which is packaged with Python 3.
 
-**On Windows** (cmd.exe), run the following command to create a virtual environment:
+`````{tab-set}
+:sync-group: os
 
-```doscon
-py -m venv mysite\env
-```
-
-Activate this virtual environment using:
-
-_For Command Prompt (cmd.exe):_
-```doscon
-mysite\env\Scripts\activate.bat
-```
-_For PowerShell:_
-```doscon
-.\mysite\env\Scripts\Activate.ps1
-```
-_If the above do not work, try:_
-```doscon
-mysite\env\Scripts\activate
-```
-
-**On GNU/Linux or macOS** (POSIX shell):
+````{tab-item} GNU/Linux or macOS
+:sync: posix
 
 Create the virtual environment using:
 
@@ -62,11 +61,45 @@ Create the virtual environment using:
 python -m venv mysite/env
 ```
 
+On Ubuntu, it may be necessary to run `sudo apt install python3-venv` first.
+
 Activate the virtual environment using:
 
 ```sh
 source mysite/env/bin/activate
 ```
+````
+
+````{tab-item} Windows
+:sync: windows
+
+Create the virtual environment using:
+
+```doscon
+py -m venv mysite\env
+```
+
+Activate the virtual environment using the command for your shell.
+
+For Command Prompt (cmd.exe):
+
+```doscon
+mysite\env\Scripts\activate.bat
+```
+
+For PowerShell:
+
+```doscon
+.\mysite\env\Scripts\Activate.ps1
+```
+
+If the above do not work, try:
+
+```doscon
+mysite\env\Scripts\activate
+```
+````
+`````
 
 Upon activation, your command line will show `(env)` to indicate that you're now working within this virtual environment.
 

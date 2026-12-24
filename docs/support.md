@@ -36,6 +36,10 @@ For users of Large Language Models (LLMs), the developer documentation and the [
  * [User guide llms.txt](https://guide.wagtail.org/llms.txt)
  * [User guide llms-full.txt](https://guide.wagtail.org/llms-full.txt)
 
+Use the "Copy page" menu at the top of any documentation page to copy it as Markdown, or to copy a [prompt](prompt.txt){.external} that helps a chat assistant answer questions with the developer documentation.
+
+For coding agents, we provide official [agent skills for developers](https://wagtail.org/ai/agent-skills-for-developers/). We recommend installing them with the [Wagtail CLI](https://wagtail.github.io/wagtail-cli/), which loads the relevant skills and documentation as needed. They are also available as separate files in the [agent-skills repository](https://github.com/wagtail/agent-skills).
+
 ## Torchbox
 
 Finally, if you have a query which isn't relevant for any of the above forums, feel free to contact the Wagtail team at Torchbox directly, on [hello@wagtail.org](mailto:hello@wagtail.org) or [@wagtail@fosstodon.org](https://fosstodon.org/@wagtail).
