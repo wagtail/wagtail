@@ -17,6 +17,7 @@ from datetime import datetime
 
 import django
 from sphinx.builders.html import StandaloneHTMLBuilder
+from sphinx_wagtail_theme.linkcode import github_linkcode_resolve
 
 from wagtail import VERSION, __version__
 
@@ -131,6 +132,7 @@ os.environ["DATABASE_ENGINE"] = "django.db.backends.sqlite3"
 extensions = [
     "sphinx.ext.autodoc",
     "sphinx.ext.intersphinx",
+    "sphinx.ext.linkcode",
     "sphinx_copybutton",
     "myst_parser",
     "sphinx_design",
@@ -138,6 +140,11 @@ extensions = [
     "sphinxcontrib.openapi",
     "sphinxcontrib.httpdomain",
 ]
+
+# Link documented Python objects to their source code on GitHub.
+linkcode_resolve = github_linkcode_resolve(
+    "https://github.com/wagtail/wagtail", packages=["wagtail"]
+)
 
 autodoc_type_aliases = {
     "File": "django.core.files.File",

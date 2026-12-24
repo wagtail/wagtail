@@ -2839,7 +2839,7 @@ wheels = [
 [[package]]
 name = "sphinx-wagtail-theme"
 version = "7.0.0.dev0"
-source = { git = "https://github.com/wagtail/sphinx-wagtail-theme.git?rev=theme-overhaul#04879dadae8d713fdd8889fa0dd3c9774b7d95ea" }
+source = { git = "https://github.com/wagtail/sphinx-wagtail-theme.git?rev=theme-overhaul#0608a81bdf81a357b81de2fe9cbc4e6e59b686ca" }
 dependencies = [
     { name = "pydata-sphinx-theme" },
     { name = "sphinx", version = "9.0.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
