@@ -295,11 +295,6 @@ class DeleteView(generic.DeleteView):
     index_url_name = "wagtaildocs:index"
     page_title = gettext_lazy("Delete document")
 
-    def user_has_permission(self, permission):
-        return self.permission_policy.user_has_permission_for_instance(
-            self.request.user, permission, self.object
-        )
-
     @property
     def confirmation_message(self):
         # This message will only appear in the singular, but we specify a plural
@@ -323,11 +318,6 @@ class UsageView(generic.UsageView):
     header_icon = "doc-full-inverse"
     index_url_name = "wagtaildocs:index"
     edit_url_name = "wagtaildocs:edit"
-
-    def user_has_permission(self, permission):
-        return self.permission_policy.user_has_permission_for_instance(
-            self.request.user, permission, self.object
-        )
 
     def get_page_subtitle(self):
         return self.object.title
