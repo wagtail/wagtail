@@ -63,7 +63,7 @@
                     <form
                         action="{{ search_url }}"
                         method="get"
-                        class="w-slim-header__search-form"
+                        class="w-slim-header__search-form{% if filters and not search_form and not extra_form_fields %} w-self-end w-mb-2 sm:w-self-auto sm:w-mb-0{% endif %}"
                         novalidate
                         role="search"
                         data-search-form
