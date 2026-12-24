@@ -36,9 +36,67 @@ if rtd_version := os.environ.get("READTHEDOCS_VERSION", ""):
 
 html_theme = "sphinx_wagtail_theme"
 
+docs_url = os.environ.get(
+    "READTHEDOCS_CANONICAL_URL", "https://docs.wagtail.org/en/latest/"
+)
+
 html_theme_options = {
     "project_name": "Wagtail Documentation",
     "github_url": "https://github.com/wagtail/wagtail/blob/main/docs/",
+    # The parameters match the IDs of the fields in the issue template.
+    "report_issue_url": (
+        "https://github.com/wagtail/wagtail/issues/new?template=DOCUMENTATION.yml"
+        "&title=Docs:%20{title}%20-%20"
+        f"&docs-section=-%20[{{title}}]({docs_url}{{pagename}}.html)"
+    ),
+    "footer_links": {
+        "Wagtail": [
+            ("wagtail.org", "https://wagtail.org/"),
+            ("About", "https://wagtail.org/about-wagtail/"),
+            ("Features", "https://wagtail.org/features/"),
+            ("Services", "https://wagtail.org/services/"),
+            ("Wagtail and AI", "https://wagtail.org/ai/"),
+            ("Accessibility", "https://wagtail.org/accessibility/"),
+            ("Sustainability", "https://wagtail.org/sustainability/"),
+            ("Security", "https://wagtail.org/security/"),
+            ("Showcase", "https://wagtail.org/showcase/"),
+        ],
+        "Resources": [
+            ("User guide", "https://guide.wagtail.org/"),
+            ("Learn Wagtail", "https://learnwagtail.com/"),
+            ("Packages", "https://wagtail.org/packages/"),
+            ("Headless Wagtail", "https://wagtail.org/headless/"),
+            ("Wagtail Localize", "https://wagtail.org/wagtail-localize/"),
+        ],
+        "Community": [
+            ("Blog", "https://wagtail.org/blog/"),
+            ("Get help", "https://wagtail.org/get-help/"),
+            ("FAQ", "https://wagtail.org/faqs/"),
+            ("This Week in Wagtail", "https://wagtail.org/newsletter/"),
+            ("Events", "https://wagtail.org/events/"),
+            ("Slack", "https://wagtail.org/slack"),
+            ("Made with Wagtail", "https://madewithwagtail.org/"),
+        ],
+        "Contributing": [
+            (
+                "Get involved",
+                "https://docs.wagtail.org/en/latest/contributing/index.html",
+            ),
+            ("Roadmap", "https://wagtail.org/roadmap/"),
+            ("GitHub", "https://github.com/wagtail/wagtail"),
+            ("Issues", "https://github.com/wagtail/wagtail/issues"),
+            ("Sponsor Wagtail", "https://wagtail.org/sponsor/"),
+        ],
+        "Socials": [
+            ("Bluesky", "https://bsky.app/profile/wagtail.org"),
+            ("Mastodon", "https://fosstodon.org/@wagtail"),
+            ("LinkedIn", "https://www.linkedin.com/company/wagtail-cms/"),
+            (
+                "YouTube",
+                "https://www.youtube.com/channel/UCXsuEmvisPzuJPaIdpVM0yg",
+            ),
+        ],
+    },
 }
 
 # If extensions (or modules to document with autodoc) are in another directory,
