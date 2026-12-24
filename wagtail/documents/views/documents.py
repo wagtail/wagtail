@@ -1,7 +1,6 @@
 import os
 
 from django.contrib.admin.utils import quote
-from django.core.exceptions import PermissionDenied
 from django.http.response import HttpResponse as HttpResponse
 from django.utils.functional import cached_property
 from django.utils.http import urlencode
@@ -231,14 +230,6 @@ class EditView(generic.EditView):
 
     def get_form_class(self):
         return get_document_form(self.model)
-
-    def get_object(self, queryset=None):
-        obj = super().get_object(queryset)
-        if not self.permission_policy.user_has_permission_for_instance(
-            self.request.user, self.permission_required, obj
-        ):
-            raise PermissionDenied
-        return obj
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()

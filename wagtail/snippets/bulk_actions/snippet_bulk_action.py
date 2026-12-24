@@ -1,8 +1,7 @@
-from django.utils.functional import cached_property, classproperty
+from django.utils.functional import classproperty
 
 from wagtail.admin.admin_url_finder import AdminURLFinder
 from wagtail.admin.views.bulk_action import BulkAction
-from wagtail.permissions import policy_registry
 from wagtail.snippets.models import get_snippet_models
 
 
@@ -19,9 +18,11 @@ class SnippetBulkAction(BulkAction):
         # import or an incomplete list of models.
         return get_snippet_models()
 
-    @cached_property
-    def permission_policy(self):
-        return policy_registry.get_by_type(self.model)
+    def get_all_objects_in_listing_query(self, parent_id):
+        queryset = self.model.snippet_viewset.get_queryset(self.request)
+        if queryset is None:
+            return super().get_all_objects_in_listing_query(parent_id)
+        return queryset.values_list("pk", flat=True)
 
     def object_context(self, snippet):
         return {

@@ -67,7 +67,9 @@ class PublishRevisionAction(BaseAction):
         if (
             self.user
             and not skip_permission_checks
-            and not self.permission_policy.user_has_permission(self.user, "publish")
+            and not self.permission_policy.user_has_permission_for_instance(
+                self.user, "publish", self.object
+            )
         ):
             raise PublishPermissionError(
                 "You do not have permission to publish this object."
