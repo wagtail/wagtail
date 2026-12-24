@@ -77,7 +77,12 @@ class BlogPageRelatedLink(Orderable):
 ```
 
 ```{note}
-Ensure that none of your field names are the same as your class names. This will cause errors due to the way Django handles relations ([read more](https://github.com/wagtail/wagtail/issues/503)). In our examples we have avoided this by appending "Page" to each model name.
+When defining a subclass of `Page`, Django will automatically set up relations based on the class name, which can clash with other properties of the model. To prevent this, avoid using the following names:
+
+* The bare name `Page`;
+* Anything likely to be used as a field name, such as `Location`.
+
+We recommend giving page models names that end in "Page" or similar - for example, `LocationPage` or `NewsArticle`. Alternatively, this limitation can be avoided with some additional configuration - see [Avoiding naming collisions](avoiding_naming_collisions).
 ```
 
 ## Writing page models
@@ -539,4 +544,42 @@ class EventPage(Page):
     start_date = models.DateField()
 
     objects = EventPageManager()
+```
+
+(avoiding_naming_collisions)=
+
+### Avoiding naming collisions
+
+Because Wagtail uses Django's [multi-table inheritance](inv:django#meta-and-multi-table-inheritance), creating a `Page` subclass automatically generates a `page_ptr` `OneToOneField` linking the subclass to `wagtail.models.Page`, as well as a reverse lowercase accessor on `Page` (for example, `page.location` for a `Location(Page)` model).
+
+This can cause naming collisions in two cases:
+
+* **Class name clashes with a field name (`models.E006`):** Because the reverse accessor created on `Page` is inherited by all `Page` subclasses, a `Location(Page)` model prevents any `Page` subclass from defining a field named `location`. You can avoid this by customizing `related_name` on an explicit `page_ptr` `OneToOneField` with `parent_link=True`:
+
+```python
+from wagtail.models import Page
+
+
+class Location(Page):
+    page_ptr = models.OneToOneField(
+        Page,
+        on_delete=models.CASCADE,
+        parent_link=True,
+        related_name="location_page",
+    )
+```
+
+* **Class named `Page`:** Naming a `Page` subclass `Page` in another app clashes with Django's automatically generated `page_ptr` reverse accessor (`page`) on Wagtail's base `Page` model. You can avoid this by defining the `OneToOneField` with `parent_link=True` under a different field name (other than `page_ptr`) and an explicit `related_name`:
+
+```python
+from wagtail.models import Page as WagtailPage
+
+
+class Page(WagtailPage):
+    wagtail_page_ptr = models.OneToOneField(
+        WagtailPage,
+        on_delete=models.CASCADE,
+        parent_link=True,
+        related_name="custom_page",
+    )
 ```
