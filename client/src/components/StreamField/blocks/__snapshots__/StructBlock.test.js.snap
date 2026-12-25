@@ -64,6 +64,10 @@ exports[`telepath: wagtail.blocks.StructBlock in stream block using a custom for
         <svg class="icon icon-copy" aria-hidden="true">
           <use href="#icon-copy"></use>
         </svg>
+      </button><button type="button" class="button button--icon text-replace white" data-streamfield-action="COPY" title="Copy" aria-label="Copy">
+        <svg class="icon icon-clipboard-list" aria-hidden="true">
+          <use href="#icon-clipboard-list"></use>
+        </svg>
       </button><button type="button" class="button button--icon text-replace white" data-streamfield-action="DELETE" title="Delete">
         <svg class="icon icon-bin" aria-hidden="true">
           <use href="#icon-bin"></use>
@@ -143,6 +147,10 @@ exports[`telepath: wagtail.blocks.StructBlock in stream block using a custom for
       </button><button type="button" class="button button--icon text-replace white" data-streamfield-action="DUPLICATE" title="Duplicate">
         <svg class="icon icon-copy" aria-hidden="true">
           <use href="#icon-copy"></use>
+        </svg>
+      </button><button type="button" class="button button--icon text-replace white" data-streamfield-action="COPY" title="Copy" aria-label="Copy">
+        <svg class="icon icon-clipboard-list" aria-hidden="true">
+          <use href="#icon-clipboard-list"></use>
         </svg>
       </button><button type="button" class="button button--icon text-replace white" data-streamfield-action="DELETE" title="Delete">
         <svg class="icon icon-bin" aria-hidden="true">
@@ -1906,6 +1914,10 @@ exports[`telepath: wagtail.blocks.StructBlock with formTemplate in stream block 
         <svg class="icon icon-copy" aria-hidden="true">
           <use href="#icon-copy"></use>
         </svg>
+      </button><button type="button" class="button button--icon text-replace white" data-streamfield-action="COPY" title="Copy" aria-label="Copy">
+        <svg class="icon icon-clipboard-list" aria-hidden="true">
+          <use href="#icon-clipboard-list"></use>
+        </svg>
       </button><button type="button" class="button button--icon text-replace white" data-streamfield-action="DELETE" title="Delete">
         <svg class="icon icon-bin" aria-hidden="true">
           <use href="#icon-bin"></use>
@@ -1964,6 +1976,10 @@ exports[`telepath: wagtail.blocks.StructBlock with formTemplate in stream block 
       </button><button type="button" class="button button--icon text-replace white" data-streamfield-action="DUPLICATE" title="Duplicate">
         <svg class="icon icon-copy" aria-hidden="true">
           <use href="#icon-copy"></use>
+        </svg>
+      </button><button type="button" class="button button--icon text-replace white" data-streamfield-action="COPY" title="Copy" aria-label="Copy">
+        <svg class="icon icon-clipboard-list" aria-hidden="true">
+          <use href="#icon-clipboard-list"></use>
         </svg>
       </button><button type="button" class="button button--icon text-replace white" data-streamfield-action="DELETE" title="Delete">
         <svg class="icon icon-bin" aria-hidden="true">

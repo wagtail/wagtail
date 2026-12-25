@@ -1,6 +1,15 @@
 import $ from 'jquery';
 import * as uuid from 'uuid';
+import {
+  STREAMFIELD_CLIPBOARD_FORMAT,
+  STREAMFIELD_CLIPBOARD_STORAGE_KEY,
+  STREAMFIELD_CLIPBOARD_VERSION,
+  createStreamClipboardPayload,
+  readStreamClipboard,
+  writeStreamClipboard,
+} from '../clipboard';
 import { FieldBlockDefinition } from './FieldBlock';
+import { ListBlockDefinition } from './ListBlock';
 import { StreamBlockDefinition } from './StreamBlock';
 import { BlockGroupDefinition, StructBlockDefinition } from './StructBlock';
 
@@ -1373,5 +1382,575 @@ describe('telepath: wagtail.blocks.StreamBlock with StructBlock child', () => {
     expect(boundBlock.children.length).toEqual(1);
     expect(boundBlock.children[0].type).toEqual('heading_block');
     expect(document.querySelectorAll('[data-panel-toggle]').length).toBe(1);
+  });
+});
+
+describe('telepath: wagtail.blocks.StreamBlock copy action', () => {
+  let boundBlock;
+  let messages;
+  let messageListener;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    messages = [];
+    messageListener = (event) => {
+      messages.push(event.detail);
+    };
+    document.addEventListener('w-messages:add', messageListener);
+
+    const duplicatedDraftailJson = JSON.stringify({
+      blocks: [{ key: 'b1', text: 'Copied text', type: 'unstyled' }],
+      entityMap: {},
+    });
+    const chooserState = { id: 42, title: 'Hero image' };
+
+    const cardDef = new StructBlockDefinition(
+      'card',
+      [
+        new FieldBlockDefinition(
+          'body',
+          {
+            render(placeholder, name, id) {
+              $(placeholder).replaceWith(`<p name="${name}" id="${id}"></p>`);
+              return {
+                setState: jest.fn(),
+                getState: () => ({ liveEditorState: true }),
+                getDuplicatedState: () => duplicatedDraftailJson,
+                getValue: () => duplicatedDraftailJson,
+                focus: jest.fn(),
+                idForLabel: id,
+              };
+            },
+          },
+          { label: 'Body', required: false, icon: 'doc-full', classname: '' },
+        ),
+        new FieldBlockDefinition(
+          'image',
+          {
+            render(placeholder, name, id) {
+              $(placeholder).replaceWith(`<p name="${name}" id="${id}"></p>`);
+              return {
+                setState: jest.fn(),
+                getState: () => chooserState,
+                getDuplicatedState: () => chooserState,
+                getValue: () => 42,
+                focus: jest.fn(),
+                idForLabel: id,
+              };
+            },
+          },
+          { label: 'Image', required: false, icon: 'image', classname: '' },
+        ),
+      ],
+      {
+        label: 'Card',
+        required: false,
+        icon: 'placeholder',
+        classname: '',
+        description: '',
+        blockDefId: 'blockdef-99',
+        isPreviewable: false,
+        collapsed: false,
+        attrs: {},
+        formLayout: new BlockGroupDefinition({
+          icon: 'placeholder',
+          classname: '',
+          attrs: {},
+          children: [
+            ['body', 'body'],
+            ['image', 'image'],
+          ],
+          settings: [],
+          heading: 'Card',
+          cleanName: 'card',
+        }),
+      },
+    );
+
+    const blockDef = new StreamBlockDefinition(
+      '',
+      [['', [cardDef]]],
+      { card: {} },
+      {
+        label: '',
+        required: false,
+        icon: 'placeholder',
+        classname: null,
+        maxNum: null,
+        minNum: null,
+        blockCounts: {},
+      },
+    );
+
+    document.body.innerHTML = '<div id="placeholder"></div>';
+    boundBlock = blockDef.render($('#placeholder'), 'the-prefix', [
+      {
+        type: 'card',
+        id: 'original-block-id',
+        value: { body: duplicatedDraftailJson, image: chooserState },
+      },
+    ]);
+  });
+
+  afterEach(() => {
+    document.removeEventListener('w-messages:add', messageListener);
+    window.localStorage.clear();
+  });
+
+  test('renders Copy button alongside Duplicate with accessible label', () => {
+    const copyButton = document.querySelector(
+      '[data-streamfield-action="COPY"]',
+    );
+    expect(copyButton).not.toBeNull();
+    expect(copyButton.getAttribute('title')).toBe('Copy');
+    expect(copyButton.getAttribute('aria-label')).toBe('Copy');
+
+    const duplicateButton = document.querySelector(
+      '[data-streamfield-action="DUPLICATE"]',
+    );
+    expect(duplicateButton).not.toBeNull();
+  });
+
+  test('clicking Copy writes getDuplicatedState payload without original id or blockDefId', () => {
+    const child = boundBlock.children[0];
+    const toggleButton = child.toggleElement;
+    const initialExpanded = toggleButton.getAttribute('aria-expanded');
+    const getDuplicatedSpy = jest.spyOn(child, 'getDuplicatedState');
+    const getStateSpy = jest.spyOn(child, 'getState');
+
+    const copyButton = document.querySelector(
+      '[data-streamfield-action="COPY"]',
+    );
+    copyButton.click();
+
+    expect(getDuplicatedSpy).toHaveBeenCalledTimes(1);
+    expect(getStateSpy).not.toHaveBeenCalled();
+    expect(toggleButton.getAttribute('aria-expanded')).toBe(initialExpanded);
+
+    const stored = readStreamClipboard();
+    expect(stored.ok).toBe(true);
+    if (!stored.ok) return;
+
+    expect(stored.data.format).toBe(STREAMFIELD_CLIPBOARD_FORMAT);
+    expect(stored.data.version).toBe(STREAMFIELD_CLIPBOARD_VERSION);
+    expect(stored.data.type).toBe('card');
+    expect(stored.data).not.toHaveProperty('id');
+    expect(stored.data).not.toHaveProperty('blockDefId');
+    expect(stored.data.value).toEqual({
+      body: JSON.stringify({
+        blocks: [{ key: 'b1', text: 'Copied text', type: 'unstyled' }],
+        entityMap: {},
+      }),
+      image: { id: 42, title: 'Hero image' },
+    });
+    expect(child.id).toBe('original-block-id');
+    expect(messages).toEqual([
+      { clear: false, text: 'Block copied.', type: 'success' },
+    ]);
+  });
+
+  test('reports error and no success notification when storage fails', () => {
+    const setItemSpy = jest
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('QuotaExceededError');
+      });
+
+    try {
+      const result = boundBlock.copyBlock(0);
+      expect(result.ok).toBe(false);
+      expect(result.error).toBe('storage_write_failed');
+      expect(messages).toEqual([
+        {
+          clear: false,
+          text: 'Could not copy block to clipboard.',
+          type: 'error',
+        },
+      ]);
+      expect(
+        window.localStorage.getItem(STREAMFIELD_CLIPBOARD_STORAGE_KEY),
+      ).toBeNull();
+    } finally {
+      setItemSpy.mockRestore();
+    }
+  });
+
+  test('reports error without leaking internal details when serialization throws', () => {
+    jest
+      .spyOn(boundBlock.children[0], 'getDuplicatedState')
+      .mockImplementation(() => {
+        throw new Error('secret internal stack detail');
+      });
+
+    const result = boundBlock.copyBlock(0);
+    expect(result.ok).toBe(false);
+    expect(result.error).toBe('serialization_error');
+    expect(messages).toEqual([
+      { clear: false, text: 'Could not copy block.', type: 'error' },
+    ]);
+    expect(messages[0].text).not.toContain('secret internal stack detail');
+  });
+
+  test('existing Duplicate action still works alongside Copy', () => {
+    const duplicateButton = document.querySelector(
+      '[data-streamfield-action="DUPLICATE"]',
+    );
+    expect(boundBlock.children.length).toBe(1);
+    duplicateButton.click();
+    expect(boundBlock.children.length).toBe(2);
+  });
+});
+
+describe('telepath: wagtail.blocks.StreamBlock paste action', () => {
+  let boundBlock;
+  let messages;
+  let messageListener;
+  let focusSpy;
+  let setStateSpy;
+  let renderInitialStates;
+  let uuidCounter;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    messages = [];
+    messageListener = (event) => {
+      messages.push(event.detail);
+    };
+    document.addEventListener('w-messages:add', messageListener);
+
+    focusSpy = jest.fn();
+    setStateSpy = jest.fn();
+    renderInitialStates = [];
+    uuidCounter = 0;
+    uuidSpy.mockImplementation(() => {
+      uuidCounter += 1;
+      return `pasted-uuid-${uuidCounter}`;
+    });
+
+    const draftailJson = JSON.stringify({
+      blocks: [{ key: 'd1', text: 'Draftail text', type: 'unstyled' }],
+      entityMap: {},
+    });
+
+    const makeLeafDef = (name, icon = 'placeholder') =>
+      new FieldBlockDefinition(
+        name,
+        {
+          render(placeholder, prefix, id, initialState) {
+            renderInitialStates.push({ name, id, initialState });
+            $(placeholder).replaceWith(`<p name="${prefix}" id="${id}"></p>`);
+            return {
+              setState: setStateSpy,
+              getState: () => initialState,
+              getDuplicatedState: () => initialState,
+              getValue: () => initialState,
+              focus: focusSpy,
+              idForLabel: id,
+            };
+          },
+        },
+        { label: name, required: false, icon, classname: '' },
+      );
+
+    const cardDef = new StructBlockDefinition(
+      'card',
+      [
+        makeLeafDef('title'),
+        makeLeafDef('body', 'doc-full'),
+        makeLeafDef('image', 'image'),
+        makeLeafDef('document', 'doc-empty'),
+        makeLeafDef('page', 'link'),
+        makeLeafDef('snippet', 'snippet'),
+        new ListBlockDefinition('items', makeLeafDef('item'), '', {
+          label: 'Items',
+          icon: 'list-ul',
+          classname: '',
+        }),
+        new StreamBlockDefinition(
+          'nested',
+          [['', [makeLeafDef('note')]]],
+          { note: '' },
+          {
+            label: 'Nested',
+            icon: 'placeholder',
+            classname: '',
+            maxNum: null,
+            minNum: null,
+            blockCounts: {},
+          },
+        ),
+      ],
+      {
+        label: 'Card',
+        required: false,
+        icon: 'placeholder',
+        classname: '',
+        description: '',
+        blockDefId: 'blockdef-card',
+        isPreviewable: false,
+        collapsed: false,
+        attrs: {},
+        formLayout: new BlockGroupDefinition({
+          icon: 'placeholder',
+          classname: '',
+          attrs: {},
+          children: [
+            ['title', 'title'],
+            ['body', 'body'],
+            ['image', 'image'],
+            ['document', 'document'],
+            ['page', 'page'],
+            ['snippet', 'snippet'],
+            ['items', 'items'],
+            ['nested', 'nested'],
+          ],
+          settings: [],
+          heading: 'Card',
+          cleanName: 'card',
+        }),
+      },
+    );
+
+    const blockDef = new StreamBlockDefinition(
+      '',
+      [['', [makeLeafDef('heading'), cardDef]]],
+      { heading: '', card: { items: [], nested: [] } },
+      {
+        label: '',
+        required: false,
+        icon: 'placeholder',
+        classname: null,
+        maxNum: null,
+        minNum: null,
+        blockCounts: {},
+      },
+    );
+
+    document.body.innerHTML = '<div id="placeholder"></div>';
+    boundBlock = blockDef.render($('#placeholder'), 'the-prefix', []);
+    renderInitialStates = [];
+    focusSpy.mockClear();
+    setStateSpy.mockClear();
+    boundBlock.draftailSample = draftailJson;
+  });
+
+  afterEach(() => {
+    document.removeEventListener('w-messages:add', messageListener);
+    window.localStorage.clear();
+    uuidSpy.mockReturnValue('fake-uuid-v4-value');
+  });
+
+  test('fails gracefully with empty clipboard and does not show Paste button', () => {
+    boundBlock.inserters[0].renderMenu();
+    expect(
+      boundBlock.inserters[0].combobox.querySelector(
+        '[data-streamfield-action="PASTE"]',
+      ),
+    ).toBeNull();
+
+    const result = boundBlock.pasteBlock(0);
+    expect(result).toMatchObject({ ok: false, error: 'empty' });
+    expect(boundBlock.children.length).toBe(0);
+    expect(messages).toEqual([
+      { clear: false, text: 'Clipboard is empty.', type: 'error' },
+    ]);
+  });
+
+  test('fails gracefully for expired, malformed, unsupported version, and incompatible payloads', () => {
+    const expired = createStreamClipboardPayload({
+      type: 'heading',
+      value: 'Old',
+      now: 1000,
+      ttlMs: 10,
+    });
+    writeStreamClipboard(expired.data);
+    expect(boundBlock.pasteBlock(0)).toMatchObject({
+      ok: false,
+      error: 'expired',
+    });
+
+    window.localStorage.setItem(STREAMFIELD_CLIPBOARD_STORAGE_KEY, '{bad');
+    expect(boundBlock.pasteBlock(0)).toMatchObject({
+      ok: false,
+      error: 'malformed_json',
+    });
+
+    window.localStorage.setItem(
+      STREAMFIELD_CLIPBOARD_STORAGE_KEY,
+      JSON.stringify({
+        format: STREAMFIELD_CLIPBOARD_FORMAT,
+        version: 99,
+        kind: 'stream',
+        type: 'heading',
+        value: 'x',
+        collapsed: false,
+        copiedAt: Date.now(),
+        expiresAt: Date.now() + 10000,
+      }),
+    );
+    expect(boundBlock.pasteBlock(0)).toMatchObject({
+      ok: false,
+      error: 'unsupported_version',
+    });
+
+    const wrongType = createStreamClipboardPayload({
+      type: 'unknown_type',
+      value: 'x',
+    });
+    writeStreamClipboard(wrongType.data);
+    expect(boundBlock.pasteBlock(0)).toMatchObject({
+      ok: false,
+      error: 'incompatible_block_type',
+    });
+
+    const badStruct = createStreamClipboardPayload({
+      type: 'card',
+      value: { title: 'ok', extra_field: 'nope' },
+    });
+    writeStreamClipboard(badStruct.data);
+    expect(boundBlock.pasteBlock(0)).toMatchObject({
+      ok: false,
+      error: 'incompatible_block_type',
+    });
+
+    expect(boundBlock.children.length).toBe(0);
+    expect(
+      messages.every(
+        (message) => message.clear === false && message.type === 'error',
+      ),
+    ).toBe(true);
+  });
+
+  test('pastes nested StructBlock, ListBlock, StreamBlock, Draftail, and preserves chooser IDs with fresh sequence IDs', () => {
+    const payload = createStreamClipboardPayload({
+      type: 'card',
+      value: {
+        title: 'Hello',
+        body: boundBlock.draftailSample,
+        image: { id: 101, title: 'Img' },
+        document: { id: 202, title: 'Doc' },
+        page: { id: 303, title: 'Page' },
+        snippet: { id: 404, title: 'Snippet' },
+        items: [{ id: 'old-list-1', value: 'Item A' }],
+        nested: [{ type: 'note', id: 'old-stream-1', value: 'Note 1' }],
+      },
+    });
+    writeStreamClipboard(payload.data);
+
+    boundBlock.inserters[0].renderMenu();
+    const pasteButton = boundBlock.inserters[0].combobox.querySelector(
+      '[data-streamfield-action="PASTE"]',
+    );
+    expect(pasteButton).not.toBeNull();
+
+    const first = boundBlock.pasteBlock(0);
+    expect(first.ok).toBe(true);
+    const second = boundBlock.pasteBlock(1);
+    expect(second.ok).toBe(true);
+
+    // Must insert via render(), never setState()
+    expect(setStateSpy).not.toHaveBeenCalled();
+    expect(focusSpy).toHaveBeenCalled();
+
+    const firstState = boundBlock.children[0].getState();
+    const secondState = boundBlock.children[1].getState();
+
+    // Unique IDs across repeated paste
+    expect(firstState.id).not.toBe('old-root');
+    expect(firstState.id).not.toBe(secondState.id);
+    expect(firstState.value.items[0].id).not.toBe('old-list-1');
+    expect(firstState.value.items[0].id).not.toBe(
+      secondState.value.items[0].id,
+    );
+    expect(firstState.value.nested[0].id).not.toBe('old-stream-1');
+    expect(firstState.value.nested[0].id).not.toBe(
+      secondState.value.nested[0].id,
+    );
+
+    // Draftail JSON & chooser foreign-key IDs preserved
+    expect(firstState.value.body).toBe(boundBlock.draftailSample);
+    expect(firstState.value.image).toEqual({ id: 101, title: 'Img' });
+    expect(firstState.value.document).toEqual({ id: 202, title: 'Doc' });
+    expect(firstState.value.page).toEqual({ id: 303, title: 'Page' });
+    expect(firstState.value.snippet).toEqual({ id: 404, title: 'Snippet' });
+    expect(messages).toContainEqual({
+      clear: false,
+      text: 'Block pasted.',
+      type: 'success',
+    });
+  });
+
+  test('renders Paste action alongside single-block-type add button only when clipboard is valid', () => {
+    const singleDef = new StreamBlockDefinition(
+      '',
+      [
+        [
+          '',
+          [
+            new FieldBlockDefinition(
+              'only_block',
+              {
+                render(placeholder, prefix, id, initialState) {
+                  $(placeholder).replaceWith(
+                    `<p name="${prefix}" id="${id}"></p>`,
+                  );
+                  return {
+                    setState: jest.fn(),
+                    getState: () => initialState,
+                    getDuplicatedState: () => initialState,
+                    getValue: () => initialState,
+                    focus: jest.fn(),
+                    idForLabel: id,
+                  };
+                },
+              },
+              {
+                label: 'Only',
+                required: false,
+                icon: 'doc-full',
+                classname: '',
+              },
+            ),
+          ],
+        ],
+      ],
+      { only_block: '' },
+      {
+        label: '',
+        required: false,
+        icon: 'placeholder',
+        classname: null,
+        maxNum: null,
+        minNum: null,
+        blockCounts: {},
+      },
+    );
+
+    const payload = createStreamClipboardPayload({
+      type: 'only_block',
+      value: 'Restored single block',
+    });
+    writeStreamClipboard(payload.data);
+
+    document.body.innerHTML = '<div id="single-placeholder"></div>';
+    const singleBlock = singleDef.render(
+      $('#single-placeholder'),
+      'single',
+      [],
+    );
+    const pasteButton = document.querySelector(
+      '[data-streamfield-action="PASTE"]',
+    );
+    expect(pasteButton).not.toBeNull();
+    pasteButton.click();
+    expect(messages).toContainEqual({
+      clear: false,
+      text: 'Block pasted.',
+      type: 'success',
+    });
+    expect(singleBlock.children.length).toBe(1);
+    expect(singleBlock.children[0].getState().value).toBe(
+      'Restored single block',
+    );
   });
 });
