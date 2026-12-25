@@ -333,6 +333,72 @@ class TestPageWorkflows(PageFixturesMixin, WagtailTestUtils, TestCase):
         self.assertEqual(task_state.status, task_state.STATUS_REJECTED)
         self.assertEqual(workflow_state.status, workflow_state.STATUS_NEEDS_CHANGES)
 
+    def test_deactivate_cancels_needs_changes_workflow_state(self):
+        data = self.start_workflow()
+        workflow = data["workflow"]
+        workflow_state = data["workflow_state"]
+        task_state = workflow_state.current_task_state
+        task_state.task.on_action(task_state, user=None, action_name="reject")
+        workflow_state.refresh_from_db()
+        self.assertEqual(workflow_state.status, WorkflowState.STATUS_NEEDS_CHANGES)
+
+        workflow.deactivate(user=data["user"])
+        workflow.refresh_from_db()
+        workflow_state.refresh_from_db()
+
+        self.assertFalse(workflow.active)
+        self.assertEqual(workflow_state.status, WorkflowState.STATUS_CANCELLED)
+
+    def test_start_new_workflow_after_deactivating_needs_changes_workflow(self):
+        data = self.start_workflow()
+        workflow = data["workflow"]
+        workflow_state = data["workflow_state"]
+        obj = data["object"]
+        task_state = workflow_state.current_task_state
+        task_state.task.on_action(task_state, user=None, action_name="reject")
+        workflow_state.refresh_from_db()
+        self.assertEqual(workflow_state.status, WorkflowState.STATUS_NEEDS_CHANGES)
+
+        workflow.deactivate(user=data["user"])
+
+        new_workflow = Workflow.objects.create(name="replacement_workflow")
+        new_task = SimpleTask.objects.create(name="replacement_task")
+        WorkflowTask.objects.create(workflow=new_workflow, task=new_task, sort_order=0)
+        new_state = new_workflow.start(obj, user=data["user"])
+
+        self.assertEqual(new_state.workflow, new_workflow)
+        self.assertEqual(new_state.status, WorkflowState.STATUS_IN_PROGRESS)
+
+    def test_deactivate_leaves_approved_and_cancelled_workflow_states_unchanged(self):
+        data = self.start_workflow()
+        workflow = data["workflow"]
+        approved_state = data["workflow_state"]
+        obj = data["object"]
+
+        # Approve all tasks so the first state reaches STATUS_APPROVED
+        approved_state.current_task_state.task.on_action(
+            approved_state.current_task_state, user=None, action_name="approve"
+        )
+        approved_state.refresh_from_db()
+        approved_state.current_task_state.task.on_action(
+            approved_state.current_task_state, user=None, action_name="approve"
+        )
+        approved_state.refresh_from_db()
+        self.assertEqual(approved_state.status, WorkflowState.STATUS_APPROVED)
+
+        # Start a second workflow state and cancel it explicitly
+        cancelled_state = workflow.start(obj, user=data["user"])
+        cancelled_state.cancel(user=data["user"])
+        cancelled_state.refresh_from_db()
+        self.assertEqual(cancelled_state.status, WorkflowState.STATUS_CANCELLED)
+
+        workflow.deactivate(user=data["user"])
+        approved_state.refresh_from_db()
+        cancelled_state.refresh_from_db()
+
+        self.assertEqual(approved_state.status, WorkflowState.STATUS_APPROVED)
+        self.assertEqual(cancelled_state.status, WorkflowState.STATUS_CANCELLED)
+
     def test_resume_workflow(self):
         # test that a Workflow rejected on its second Task can be resumed on the second task
         data = self.start_workflow()
