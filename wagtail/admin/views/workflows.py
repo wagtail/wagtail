@@ -392,9 +392,9 @@ class Disable(DeleteView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        states_in_progress = WorkflowState.objects.filter(
-            workflow=self.object, status=WorkflowState.STATUS_IN_PROGRESS
-        ).count()
+        states_in_progress = (
+            WorkflowState.objects.active().filter(workflow=self.object).count()
+        )
         if states_in_progress:
             context["warning_message"] = ngettext(
                 "This workflow is in progress on %(states_in_progress)d page/snippet. Disabling this workflow will cancel moderation on this page/snippet.",

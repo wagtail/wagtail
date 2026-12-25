@@ -3956,6 +3956,26 @@ class TestDisableViews(BasePageWorkflowTests):
         )
         self.assertBreadcrumbsNotRendered(response.content)
 
+    def test_get_disable_workflow_shows_warning_for_needs_changes(self):
+        """Test that deactivating a workflow warns when states are in needs_changes"""
+        self.login(self.submitter)
+        self.post("submit")
+        self.login(self.superuser)
+        workflow_state = self.object.current_workflow_state
+        workflow_state.current_task_state.reject(user=self.superuser)
+        workflow_state.refresh_from_db()
+        self.assertEqual(workflow_state.status, WorkflowState.STATUS_NEEDS_CHANGES)
+
+        response = self.client.get(
+            reverse("wagtailadmin_workflows:disable", args=(self.workflow.pk,))
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "wagtailadmin/workflows/confirm_disable.html")
+        self.assertContains(
+            response,
+            "This workflow is in progress on 1 page/snippet. Disabling this workflow will cancel moderation on this page/snippet.",
+        )
+
     def test_get_disable_workflow_no_warning(self):
         """Test that deactivating a workflow does not show a warning if there are no in progress states"""
         self.login(self.superuser)

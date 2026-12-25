@@ -605,15 +605,15 @@ class AbstractWorkflow(ClusterableModel):
     @transaction.atomic
     def deactivate(self, user=None):
         """
-        Sets the workflow as inactive, and cancels all in progress instances of ``WorkflowState`` linked to this workflow.
+        Sets the workflow as inactive, and cancels all active (``in_progress``
+        and ``needs_changes``) instances of ``WorkflowState`` linked to this
+        workflow.
         """
         from wagtail.models import WorkflowPage
 
         self.active = False
-        in_progress_states = WorkflowState.objects.filter(
-            workflow=self, status=WorkflowState.STATUS_IN_PROGRESS
-        )
-        for state in in_progress_states:
+        active_states = WorkflowState.objects.active().filter(workflow=self)
+        for state in active_states:
             state.cancel(user=user)
         WorkflowPage.objects.filter(workflow=self).delete()
         WorkflowContentType.objects.filter(workflow=self).delete()
