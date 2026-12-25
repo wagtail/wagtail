@@ -101,6 +101,21 @@ export class DragButton extends ActionButton {
   onClick = undefined;
 }
 
+export class CopyButton extends ActionButton {
+  icon = 'clipboard-list';
+  labelIdentifier = 'COPY';
+  label = gettext('Copy');
+
+  render(container: any, position = 'after'): void {
+    super.render(container, position);
+    this.dom.attr('aria-label', this.label);
+  }
+
+  onClick() {
+    this.sequenceChild!.copy();
+  }
+}
+
 export class DuplicateButton extends ActionButton {
   enableEvent = 'enableDuplication';
   disableEvent = 'disableDuplication';

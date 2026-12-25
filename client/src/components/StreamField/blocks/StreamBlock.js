@@ -19,6 +19,13 @@ import ComboBox, {
   comboBoxTriggerLabel,
 } from '../../ComboBox/ComboBox';
 import {
+  createStreamClipboardPayload,
+  readStreamClipboard,
+  writeStreamClipboard,
+} from '../clipboardStorage';
+import { prepareStreamBlockForPasteWithStreamDef } from '../clipboardTraversal';
+import { CopyButton } from './ActionButtons';
+import {
   BaseInsertionControl,
   BaseSequenceBlock,
   BaseSequenceChild,
@@ -27,6 +34,39 @@ import {
 /* global $ */
 
 class StreamChild extends BaseSequenceChild {
+  constructor(
+    blockDef,
+    placeholder,
+    prefix,
+    index,
+    id,
+    initialState,
+    sequence,
+    opts,
+  ) {
+    super(
+      blockDef,
+      placeholder,
+      prefix,
+      index,
+      id,
+      initialState,
+      sequence,
+      opts,
+    );
+    const copyButton = new CopyButton(this);
+    copyButton.render(this.actionsContainerElement);
+    const deleteButton = this.actionsContainerElement.querySelector(
+      '[data-streamfield-action="DELETE"]',
+    );
+    if (deleteButton) {
+      this.actionsContainerElement.insertBefore(
+        copyButton.dom.get(0),
+        deleteButton,
+      );
+    }
+  }
+
   /**
    * wrapper for a block inside a StreamBlock, handling StreamBlock-specific metadata
    * such as id
@@ -73,6 +113,8 @@ class StreamBlockMenu extends BaseInsertionControl {
   constructor(placeholder, opts) {
     super(placeholder, opts);
     this.groupedChildBlockDefs = opts.groupedChildBlockDefs;
+    this.onRequestPaste = opts.onRequestPaste;
+    this.getPasteableBlock = opts.getPasteableBlock;
 
     const dom = $(`
       <div>
@@ -93,6 +135,15 @@ class StreamBlockMenu extends BaseInsertionControl {
           this.onRequestInsert(this.index, blockItems[0].items[0]);
         }
       });
+
+      const pasteable = this.getPasteableBlock?.();
+      if (pasteable?.ok && this.onRequestPaste) {
+        const pasteButton = this.createPasteButton();
+        pasteButton.addEventListener('click', () => {
+          this.onRequestPaste(this.index);
+        });
+        dom.append(pasteButton);
+      }
       return;
     }
 
@@ -114,6 +165,18 @@ class StreamBlockMenu extends BaseInsertionControl {
     });
   }
 
+  createPasteButton() {
+    const label = gettext('Paste block');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'button button-small button-secondary';
+    button.dataset.streamfieldAction = 'PASTE';
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.innerHTML = `<svg class="icon icon-clipboard-list" aria-hidden="true"><use href="#icon-clipboard-list"></use></svg> ${h(label)}`;
+    return button;
+  }
+
   get blockItems() {
     return this.groupedChildBlockDefs.map(([group, blockDefs]) => {
       const groupItems = blockDefs.map((blockDef) => ({
@@ -131,7 +194,10 @@ class StreamBlockMenu extends BaseInsertionControl {
 
   renderMenu() {
     const blockItems = this.blockItems;
-    ReactDOM.render(
+    const pasteable = this.getPasteableBlock?.();
+    const canPaste = Boolean(pasteable?.ok && this.onRequestPaste);
+
+    const comboBox = (
       <ComboBox
         label={comboBoxLabel}
         placeholder={comboBoxLabel}
@@ -141,7 +207,35 @@ class StreamBlockMenu extends BaseInsertionControl {
         getSearchFields={(item) => [item.label, item.type]}
         noResultsText={comboBoxNoResults}
         onSelect={this.onSelectBlock.bind(this)}
-      />,
+      />
+    );
+
+    ReactDOM.render(
+      canPaste ? (
+        <div>
+          <div className="c-sf-paste-action">
+            <button
+              type="button"
+              className="button button-small button-secondary"
+              data-streamfield-action="PASTE"
+              title={gettext('Paste block')}
+              aria-label={gettext('Paste block')}
+              onClick={() => {
+                this.onRequestPaste(this.index);
+                this.close();
+              }}
+            >
+              <svg className="icon icon-clipboard-list" aria-hidden="true">
+                <use href="#icon-clipboard-list" />
+              </svg>{' '}
+              {gettext('Paste block')}
+            </button>
+          </div>
+          {comboBox}
+        </div>
+      ) : (
+        comboBox
+      ),
       this.combobox,
     );
   }
@@ -349,6 +443,10 @@ export class StreamBlock extends BaseSequenceBlock {
 
   _createInsertionControl(placeholder, opts) {
     opts.groupedChildBlockDefs = this.blockDef.groupedChildBlockDefs;
+    opts.getPasteableBlock = this.getPasteableBlock.bind(this);
+    opts.onRequestPaste = (index) => {
+      this.pasteBlock(index, { animate: true });
+    };
     return new StreamBlockMenu(placeholder, opts);
   }
 
@@ -379,6 +477,147 @@ export class StreamBlock extends BaseSequenceBlock {
       focus: true,
       collapsed: child.collapsed,
     });
+  }
+
+  copyBlock(index, opts) {
+    const child = this.children[index];
+    let duplicatedState;
+
+    try {
+      duplicatedState = child.getDuplicatedState();
+    } catch {
+      document.dispatchEvent(
+        new CustomEvent('w-messages:add', {
+          detail: {
+            clear: false,
+            text: gettext('Could not copy block.'),
+            type: 'error',
+          },
+          bubbles: true,
+          cancelable: false,
+        }),
+      );
+      return {
+        ok: false,
+        error: 'serialization_error',
+        message: 'Could not copy block.',
+      };
+    }
+
+    const payloadResult = createStreamClipboardPayload({
+      type: duplicatedState.type,
+      value: duplicatedState.value,
+      collapsed: Boolean(child.collapsed),
+    });
+
+    if (!payloadResult.ok) {
+      document.dispatchEvent(
+        new CustomEvent('w-messages:add', {
+          detail: {
+            clear: false,
+            text: gettext('Could not copy block.'),
+            type: 'error',
+          },
+          bubbles: true,
+          cancelable: false,
+        }),
+      );
+      return payloadResult;
+    }
+
+    const writeResult = writeStreamClipboard(payloadResult.data, opts);
+    document.dispatchEvent(
+      new CustomEvent('w-messages:add', {
+        detail: {
+          clear: false,
+          text: writeResult.ok
+            ? gettext('Block copied.')
+            : gettext('Could not copy block to clipboard.'),
+          type: writeResult.ok ? 'success' : 'error',
+        },
+        bubbles: true,
+        cancelable: false,
+      }),
+    );
+
+    return writeResult;
+  }
+
+  getPasteableBlock(opts) {
+    const readResult = readStreamClipboard(opts);
+    if (!readResult.ok) {
+      return readResult;
+    }
+    return prepareStreamBlockForPasteWithStreamDef(
+      this.blockDef,
+      readResult.data,
+      this.blockDef.constructor,
+    );
+  }
+
+  pasteBlock(index, opts) {
+    const notify = (text, type) => {
+      document.dispatchEvent(
+        new CustomEvent('w-messages:add', {
+          detail: { clear: false, text, type },
+          bubbles: true,
+          cancelable: false,
+        }),
+      );
+    };
+
+    const errorMessages = {
+      empty: gettext('Clipboard is empty.'),
+      expired: gettext('Copied block has expired.'),
+      unsupported_version: gettext(
+        'Copied block uses an unsupported clipboard version.',
+      ),
+      incompatible_block_type: gettext(
+        'Copied block is not compatible with this field.',
+      ),
+      invalid_nested_data: gettext('Copied block data is invalid.'),
+      unsupported_block_definition: gettext(
+        'Copied block type cannot be pasted here.',
+      ),
+      storage_unavailable: gettext('Clipboard storage is unavailable.'),
+    };
+
+    const prepared = this.getPasteableBlock(opts);
+    if (!prepared.ok) {
+      notify(
+        errorMessages[prepared.error] || gettext('Could not paste block.'),
+        'error',
+      );
+      return prepared;
+    }
+
+    const animate = opts && opts.animate;
+    let insertedChild;
+    try {
+      insertedChild = this.insert(
+        {
+          type: prepared.data.type,
+          id: prepared.data.id,
+          value: prepared.data.value,
+        },
+        index,
+        {
+          animate,
+          focus: true,
+          collapsed: prepared.data.collapsed,
+        },
+      );
+    } catch {
+      notify(gettext('Could not paste block.'), 'error');
+      return {
+        ok: false,
+        error: 'serialization_error',
+        message: 'Could not paste block.',
+      };
+    }
+
+    notify(gettext('Block pasted.'), 'success');
+    return { ok: true, data: insertedChild };
   }
 
   splitBlock(index, valueBefore, valueAfter, shouldMoveCommentFn, opts) {

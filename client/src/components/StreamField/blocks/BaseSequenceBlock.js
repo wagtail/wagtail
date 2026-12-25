@@ -171,6 +171,13 @@ export class BaseSequenceChild extends EventTarget {
     this.sequence.duplicateBlock(this.index, opts);
   }
 
+  copy(opts) {
+    if (this.sequence.copyBlock) {
+      return this.sequence.copyBlock(this.index, opts);
+    }
+    return undefined;
+  }
+
   delete(opts) {
     this.sequence.deleteBlock(this.index, opts);
   }
