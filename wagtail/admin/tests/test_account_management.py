@@ -9,11 +9,13 @@ from django.contrib.auth.models import Group, Permission
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.forms.fields import Field
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
 from wagtail.admin.forms.account import AvatarPreferencesForm
+from wagtail.admin.forms.auth import PasswordChangeForm
 from wagtail.admin.localization import (
     WAGTAILADMIN_PROVIDED_LANGUAGES,
     get_available_admin_languages,
@@ -452,6 +454,37 @@ class TestAccountSection(
         self.assertIn("new_password2", password_form.errors.keys())
         self.assertIn(
             "The two password fields didn’t match.",
+            password_form.errors["new_password2"],
+        )
+
+        # Check that the password was not changed
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("password"))
+
+    def test_change_password_post_password_confirmation_missing(self):
+        response = self.post_form(
+            {
+                "password-old_password": "password",
+                "password-new_password1": "newpassword",
+            }
+        )
+
+        # Check that the user wasn't redirected
+        self.assertEqual(response.status_code, 200)
+
+        # Find password panel through context
+        password_panel = None
+        for panelset in response.context["panels_by_tab"].values():
+            for panel in panelset:
+                if panel.name == "password":
+                    password_panel = panel
+                    break
+
+        # Check that a validation error was raised
+        password_form = password_panel.get_form()
+        self.assertIn("new_password2", password_form.errors.keys())
+        self.assertIn(
+            "This field is required.",
             password_form.errors["new_password2"],
         )
 
@@ -981,6 +1014,125 @@ class TestAccountManagementForAdminOnlyUser(
         """
         response = self.client.get(reverse("wagtailadmin_account"))
         self.assertPanelNotActive(response, "notifications")
+
+
+class TestPasswordChangeForm(WagtailTestUtils, TestCase):
+    def setUp(self):
+        self.user = self.create_user(username="testclient", password="password")
+
+    # From: https://github.com/django/django/blob/6.1/tests/auth_tests/test_forms.py#L927-L939
+    def test_incorrect_password(self):
+        data = {
+            "old_password": "test",
+            "new_password1": "abc123",
+            "new_password2": "abc123",
+        }
+        form = PasswordChangeForm(self.user, data)
+        self.assertFalse(form.is_valid())
+        self.assertEqual(
+            form["old_password"].errors,
+            [str(form.error_messages["password_incorrect"])],
+        )
+
+    # From: https://github.com/django/django/blob/6.1/tests/auth_tests/test_forms.py#L941-L954
+    def test_password_verification(self):
+        # The two new passwords do not match.
+        data = {
+            "old_password": "password",
+            "new_password1": "abc123",
+            "new_password2": "abc",
+        }
+        form = PasswordChangeForm(self.user, data)
+        self.assertFalse(form.is_valid())
+        self.assertEqual(
+            form["new_password2"].errors,
+            [str(form.error_messages["password_mismatch"])],
+        )
+
+    # From: https://github.com/django/django/blob/6.1/tests/auth_tests/test_forms.py#L782-L832
+    @override_settings(
+        AUTH_PASSWORD_VALIDATORS=[
+            {
+                "NAME": (
+                    "django.contrib.auth.password_validation."
+                    "UserAttributeSimilarityValidator"
+                )
+            },
+            {
+                "NAME": (
+                    "django.contrib.auth.password_validation.MinimumLengthValidator"
+                ),
+                "OPTIONS": {
+                    "min_length": 12,
+                },
+            },
+        ]
+    )
+    def test_validates_password(self):
+        data = {
+            "old_password": "password",
+            "new_password1": "testclient",
+            "new_password2": "testclient",
+        }
+        form = PasswordChangeForm(self.user, data)
+        self.assertFalse(form.is_valid())
+        self.assertEqual(len(form["new_password2"].errors), 2)
+        username_field = self.user._meta.get_field(self.user.USERNAME_FIELD)
+        self.assertIn(
+            f"The password is too similar to the {username_field.verbose_name}.",
+            form["new_password2"].errors,
+        )
+        self.assertIn(
+            "This password is too short. It must contain at least 12 characters.",
+            form["new_password2"].errors,
+        )
+
+    # From: https://github.com/django/django/blob/6.1/tests/auth_tests/test_forms.py#L834-L849
+    def test_no_password(self):
+        data = {"old_password": "password", "new_password1": "new-password"}
+        form = PasswordChangeForm(self.user, data)
+        self.assertIs(form.is_valid(), False)
+        self.assertEqual(
+            form["new_password2"].errors, [Field.default_error_messages["required"]]
+        )
+        form = PasswordChangeForm(self.user, {})
+        self.assertIs(form.is_valid(), False)
+        self.assertEqual(
+            form["new_password1"].errors, [Field.default_error_messages["required"]]
+        )
+        self.assertEqual(
+            form["new_password2"].errors, [Field.default_error_messages["required"]]
+        )
+
+    # From: https://github.com/django/django/blob/6.1/tests/auth_tests/test_forms.py#L1601-L1608
+    def test_missing_passwords(self):
+        data = {"old_password": "password", "new_password1": "", "new_password2": ""}
+        form = PasswordChangeForm(self.user, data)
+        required_error = [Field.default_error_messages["required"]]
+        self.assertEqual(form.errors["new_password1"], required_error)
+        self.assertEqual(form.errors["new_password2"], required_error)
+
+    # From: https://github.com/django/django/blob/6.1/tests/auth_tests/test_forms.py#L1610-L1620
+    def test_one_password(self):
+        form1 = PasswordChangeForm(
+            self.user,
+            {"old_password": "password", "new_password1": "", "new_password2": "test"},
+        )
+        required_error = [Field.default_error_messages["required"]]
+        self.assertEqual(form1.errors["new_password1"], required_error)
+        self.assertNotIn("new_password2", form1.errors)
+        form2 = PasswordChangeForm(
+            self.user,
+            {"old_password": "password", "new_password1": "test", "new_password2": ""},
+        )
+        self.assertEqual(form2.errors["new_password2"], required_error)
+        self.assertNotIn("new_password1", form2.errors)
+
+    def test_fields_not_required_when_unbound(self):
+        form = PasswordChangeForm(self.user)
+        for name, field in form.fields.items():
+            with self.subTest(field=name):
+                self.assertIs(field.required, False)
 
 
 class TestPasswordReset(WagtailTestUtils, TestCase):

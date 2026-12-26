@@ -554,6 +554,22 @@ class TestUserCreateView(AdminTemplateTestUtils, WagtailTestUtils, TestCase):
         users = get_user_model().objects.filter(email="test@user.com")
         self.assertEqual(users.count(), 0)
 
+    def test_create_with_password_confirmation_missing(self):
+        post_data = self.post_data.copy()
+        post_data["password1"] = "password1"
+        del post_data["password2"]
+        response = self.post(post_data)
+
+        # Should remain on page
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "wagtailusers/users/create.html")
+
+        self.assertTrue(response.context["form"].errors["password2"])
+
+        # Check that the user was not created
+        users = get_user_model().objects.filter(email="test@user.com")
+        self.assertEqual(users.count(), 0)
+
     @override_settings(
         AUTH_PASSWORD_VALIDATORS=[
             {
@@ -1108,6 +1124,23 @@ class TestUserEditView(AdminTemplateTestUtils, WagtailTestUtils, TestCase):
         post_data = self.post_data.copy()
         post_data["password1"] = "banana"
         post_data["password2"] = "kumquat"
+        response = self.post(post_data)
+        # Should remain on page
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "wagtailusers/users/edit.html")
+
+        self.assertTrue(response.context["form"].errors["password2"])
+
+        # Check that the user was not edited
+        user = get_user_model().objects.get(pk=self.test_user.pk)
+        self.assertEqual(user.first_name, "Original")
+        self.assertTrue(user.check_password("password"))
+
+    def test_password_confirmation_missing(self):
+        """Password confirmation should be required if a password is supplied"""
+        post_data = self.post_data.copy()
+        post_data["password1"] = "banana"
+        del post_data["password2"]
         response = self.post(post_data)
         # Should remain on page
         self.assertEqual(response.status_code, 200)
