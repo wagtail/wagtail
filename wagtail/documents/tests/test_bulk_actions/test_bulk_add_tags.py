@@ -81,3 +81,13 @@ class TestBulkAddTags(WagtailTestUtils, TestCase):
             self.assertCountEqual(
                 get_tag_list(Document.objects.get(id=document.id)), self.new_tags
             )
+
+    def test_add_multi_word_tags(self):
+        response = self.client.post(self.url, {"tags": 'first, "hello world"'})
+        self.assertEqual(response.status_code, 302)
+
+        for document in self.documents:
+            self.assertCountEqual(
+                get_tag_list(Document.objects.get(id=document.id)),
+                ["first", "hello world"],
+            )

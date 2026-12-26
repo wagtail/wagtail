@@ -82,3 +82,12 @@ class TestBulkAddTags(WagtailTestUtils, TestCase):
             self.assertCountEqual(
                 get_tag_list(Image.objects.get(id=image.id)), self.new_tags
             )
+
+    def test_add_multi_word_tags(self):
+        response = self.client.post(self.url, {"tags": 'first, "hello world"'})
+        self.assertEqual(response.status_code, 302)
+
+        for image in self.images:
+            self.assertCountEqual(
+                get_tag_list(Image.objects.get(id=image.id)), ["first", "hello world"]
+            )
