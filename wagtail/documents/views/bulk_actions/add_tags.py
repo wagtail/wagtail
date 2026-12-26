@@ -2,12 +2,16 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
-from wagtail.admin import widgets
+from wagtail.admin.forms.tags import TagField
+from wagtail.documents import get_document_model
 from wagtail.documents.views.bulk_actions.document_bulk_action import DocumentBulkAction
 
 
 class TagForm(forms.Form):
-    tags = forms.Field(label=_("Tags"), widget=widgets.AdminTagWidget)
+    tags = TagField(
+        label=_("Tags"),
+        tag_model=get_document_model()._meta.get_field("tags").related_model,
+    )
 
 
 class AddTagsBulkAction(DocumentBulkAction):
@@ -24,7 +28,7 @@ class AddTagsBulkAction(DocumentBulkAction):
         )
 
     def get_execution_context(self):
-        return {"tags": self.cleaned_form.cleaned_data["tags"].split(",")}
+        return {"tags": self.cleaned_form.cleaned_data["tags"]}
 
     @classmethod
     def execute_action(cls, objects, tags=None, **kwargs):

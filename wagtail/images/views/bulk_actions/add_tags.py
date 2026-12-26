@@ -2,12 +2,16 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
-from wagtail.admin import widgets
+from wagtail.admin.forms.tags import TagField
+from wagtail.images import get_image_model
 from wagtail.images.views.bulk_actions.image_bulk_action import ImageBulkAction
 
 
 class TagForm(forms.Form):
-    tags = forms.Field(label=_("Tags"), widget=widgets.AdminTagWidget)
+    tags = TagField(
+        label=_("Tags"),
+        tag_model=get_image_model()._meta.get_field("tags").related_model,
+    )
 
 
 class AddTagsBulkAction(ImageBulkAction):
@@ -24,7 +28,7 @@ class AddTagsBulkAction(ImageBulkAction):
         )
 
     def get_execution_context(self):
-        return {"tags": self.cleaned_form.cleaned_data["tags"].split(",")}
+        return {"tags": self.cleaned_form.cleaned_data["tags"]}
 
     @classmethod
     def execute_action(cls, images, tags=None, **kwargs):
