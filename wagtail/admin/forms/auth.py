@@ -66,7 +66,7 @@ class PasswordChangeForm(DjangoPasswordChangeForm):
     Since this is displayed as part of a larger form, this differs from the vanilla Django
     PasswordChangeForm as follows:
     * the old-password field is not auto-focused
-    * Fields are not marked as required
+    * Fields are not marked as required, unless the form is bound
     """
 
     def __init__(self, *args, **kwargs):
@@ -76,6 +76,7 @@ class PasswordChangeForm(DjangoPasswordChangeForm):
         except KeyError:
             pass
 
-        self.fields["old_password"].required = False
-        self.fields["new_password1"].required = False
-        self.fields["new_password2"].required = False
+        if not self.is_bound:
+            self.fields["old_password"].required = False
+            self.fields["new_password1"].required = False
+            self.fields["new_password2"].required = False
