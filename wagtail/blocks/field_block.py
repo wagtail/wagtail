@@ -725,20 +725,26 @@ class MultipleChoiceBlock(BaseChoiceBlock):
         return ("wagtail.blocks.MultipleChoiceBlock", [], self._constructor_kwargs)
 
     def get_searchable_content(self, value):
-        # Return the display value as the searchable value
-        if not self.search_index:
+        # Return the display values as the searchable value
+        if not self.search_index or value is None:
             return []
+        if not isinstance(value, (list, tuple)):
+            value = [value]
         content = []
-        text_value = force_str(value)
+        text_values = [force_str(v) for v in value]
         for k, v in self.field.choices:
             if isinstance(v, (list, tuple)):
                 # This is an optgroup, so look inside the group for options
-                for k2, v2 in v:
-                    if value == k2 or text_value == force_str(k2):
-                        content.append(force_str(k))
-                        content.append(force_str(v2))
+                labels = [
+                    force_str(v2)
+                    for k2, v2 in v
+                    if k2 in value or force_str(k2) in text_values
+                ]
+                if labels:
+                    content.append(force_str(k))
+                    content.extend(labels)
             else:
-                if value == k or text_value == force_str(k):
+                if k in value or force_str(k) in text_values:
                     content.append(force_str(v))
         return content
 
