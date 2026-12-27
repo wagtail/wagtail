@@ -388,6 +388,16 @@ def _to_prep_field_block_value(
         except ValueError as e:
             raise as_validation_error(e, loc=(prefix,)) from e
         add_warnings(data, warnings)
+        # A blank rich text value must be stored as an empty string, matching
+        # the admin. Round-tripping an empty value through the editor widget
+        # turns an empty editor state into an empty paragraph (with a
+        # data-block-key), which is truthy in templates.
+        from django.utils.html import strip_tags
+
+        if not strip_tags(value).strip() and not any(
+            token in value for token in ("<img", "<embed", "<iframe", "<video", "<audio")
+        ):
+            return block.get_prep_value("")
     try:
         if isinstance(block, RichTextBlock):
             # The editor widget takes its own format (e.g. Draftail's
