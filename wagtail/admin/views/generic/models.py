@@ -1287,7 +1287,7 @@ class DeleteView(
             # Whether on_delete=RESTRICT prevents the deletion is only known once
             # Django attempts it, so this cannot be checked beforehand.
             messages.error(self.request, self.get_restricted_message())
-            return self.form_invalid(form)
+            return self.get(self.request)
         messages.success(self.request, self.get_success_message())
         hook_response = self.run_after_hook()
         if hook_response is not None:
