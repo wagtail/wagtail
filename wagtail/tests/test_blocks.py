@@ -5,6 +5,7 @@ import json
 import unittest
 import unittest.mock
 from decimal import Decimal
+from enum import Enum
 
 # non-standard import name for gettext_lazy, to prevent strings from being picked up for translation
 from django import forms
@@ -1809,6 +1810,68 @@ class TestMultipleChoiceBlock(WagtailTestUtils, SimpleTestCase):
         # lazy translation objects
         result = json.loads(json.dumps(result))
         self.assertEqual(result, ["Section 2", "Block 2"])
+
+    def test_searchable_content_with_list_value(self):
+        block = blocks.MultipleChoiceBlock(
+            choices=[("tea", "Tea"), ("coffee", "Coffee"), ("water", "Water")]
+        )
+        self.assertEqual(block.get_searchable_content(["tea"]), ["Tea"])
+
+    def test_searchable_content_follows_choice_order(self):
+        block = blocks.MultipleChoiceBlock(
+            choices=[("tea", "Tea"), ("coffee", "Coffee"), ("water", "Water")]
+        )
+        self.assertEqual(
+            block.get_searchable_content(["coffee", "tea"]), ["Tea", "Coffee"]
+        )
+
+    def test_searchable_content_with_empty_value(self):
+        block = blocks.MultipleChoiceBlock(
+            choices=[("tea", "Tea"), ("coffee", "Coffee")], required=False
+        )
+        for value in (None, []):
+            with self.subTest(value=value):
+                self.assertEqual(block.get_searchable_content(value), [])
+
+    def test_search_index_searchable_content_with_list_value(self):
+        block = blocks.MultipleChoiceBlock(
+            choices=[("tea", "Tea"), ("coffee", "Coffee")], search_index=False
+        )
+        self.assertEqual(block.get_searchable_content(["tea"]), [])
+
+    def test_optgroup_searchable_content_with_list_value(self):
+        block = blocks.MultipleChoiceBlock(
+            choices=[
+                ("Alcoholic", [("gin", "Gin"), ("whisky", "Whisky")]),
+                (
+                    "Non-alcoholic",
+                    [("tea", "Tea"), ("coffee", "Coffee"), ("water", "Water")],
+                ),
+            ]
+        )
+        self.assertEqual(
+            block.get_searchable_content(["tea", "coffee"]),
+            ["Non-alcoholic", "Tea", "Coffee"],
+        )
+
+    def test_searchable_content_with_integer_choices(self):
+        block = blocks.MultipleChoiceBlock(
+            choices=[(1, "One"), (2, "Two"), (3, "Three")]
+        )
+        for value in ([1, 2], ["1", "2"]):
+            with self.subTest(value=value):
+                self.assertEqual(block.get_searchable_content(value), ["One", "Two"])
+
+    def test_searchable_content_with_enum_choices(self):
+        class Size(int, Enum):
+            SMALL = 1
+            LARGE = 2
+
+        block = blocks.MultipleChoiceBlock(
+            choices=[(Size.SMALL, "Small"), (Size.LARGE, "Large")]
+        )
+        # str(Size.SMALL) is "Size.SMALL", so the stored value 1 only matches by equality
+        self.assertEqual(block.get_searchable_content([1]), ["Small"])
 
     def test_deconstruct_with_callable_choices(self):
         def callable_choices():
