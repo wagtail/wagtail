@@ -131,7 +131,7 @@ class AzureBaseBackend(BaseBackend):
         """
         Get keyword arguments passes to Azure purge content calls.
         """
-        if self._is_legacy_azure_library:
+        if self._legacy_azure_library:
             return {
                 "resource_group_name": self._resource_group_name,
                 "custom_headers": self._custom_headers,
@@ -192,17 +192,17 @@ class AzureFrontDoorBackend(AzureBaseBackend):
         return kwargs
 
     def _get_purge_kwargs(self, paths, **kwargs):
-        if self._is_legacy_azure_library:
+        if self._legacy_azure_library:
             return super()._get_purge_kwargs(paths, **kwargs)
 
         from azure.mgmt.frontdoor.models import PurgeParameters
 
         return super()._get_purge_kwargs(
-            content_file_paths=PurgeParameters(content_paths=paths)
+            paths, content_file_paths=PurgeParameters(content_paths=paths)
         )
 
     def _make_purge_call(self, client, paths):
-        if self._is_legacy_azure_library:
+        if self._legacy_azure_library:
             return client.endpoints.purge_content(
                 **self._get_purge_kwargs(paths),
                 front_door_name=self._front_door_name,
@@ -244,17 +244,17 @@ class AzureCdnBackend(AzureBaseBackend):
         return kwargs
 
     def _get_purge_kwargs(self, paths, **kwargs):
-        if self._is_legacy_azure_library:
+        if self._legacy_azure_library:
             return super()._get_purge_kwargs(paths, **kwargs)
 
         from azure.mgmt.cdn.models import PurgeParameters
 
         return super()._get_purge_kwargs(
-            content_file_paths=PurgeParameters(content_paths=paths)
+            paths, content_file_paths=PurgeParameters(content_paths=paths)
         )
 
     def _make_purge_call(self, client, paths):
-        if self._is_legacy_azure_library:
+        if self._legacy_azure_library:
             return client.endpoints.purge_content(
                 **self._get_purge_kwargs(paths),
                 profile_name=self._cdn_profile_name,
