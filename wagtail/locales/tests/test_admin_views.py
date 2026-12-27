@@ -4,6 +4,7 @@ from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.messages import get_messages
 from django.contrib.messages.constants import ERROR
+from django.db.models import RestrictedError
 from django.db.models.query import QuerySet
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -316,6 +317,22 @@ class TestLocaleDeleteView(AdminTemplateTestUtils, WagtailTestUtils, TestCase):
         return self.client.post(
             reverse("wagtaillocales:delete", args=[locale.id]), post_data
         )
+
+    def test_delete_locale_with_restricted_reference(self):
+        locale = Locale.objects.create(language_code="fr")
+
+        with mock.patch.object(
+            Locale, "delete", side_effect=RestrictedError("Restricted", set())
+        ):
+            response = self.post(locale=locale)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "wagtailadmin/generic/confirm_delete.html")
+        self.assertContains(
+            response,
+            "This locale cannot be deleted because it is referenced by other objects.",
+        )
+        self.assertTrue(Locale.objects.filter(pk=locale.pk).exists())
 
     def test_simple(self):
         response = self.get()

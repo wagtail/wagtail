@@ -1265,6 +1265,12 @@ class DeleteView(
             }
         )
 
+    def get_restricted_message(self):
+        return _(
+            "This %(model_name)s cannot be deleted because it is referenced by "
+            "other objects."
+        ) % {"model_name": self.object._meta.verbose_name}
+
     def delete_action(self):
         # Permission is already checked by PermissionCheckedMixin.
         self.action_class(self.object, user=self.request.user).execute(
@@ -1275,7 +1281,13 @@ class DeleteView(
         if self.usage and self.usage.is_protected:
             raise PermissionDenied
         success_url = self.get_success_url()
-        self.delete_action()
+        try:
+            self.delete_action()
+        except models.RestrictedError:
+            # Whether on_delete=RESTRICT prevents the deletion is only known once
+            # Django attempts it, so this cannot be checked beforehand.
+            messages.error(self.request, self.get_restricted_message())
+            return self.get(self.request)
         messages.success(self.request, self.get_success_message())
         hook_response = self.run_after_hook()
         if hook_response is not None:
