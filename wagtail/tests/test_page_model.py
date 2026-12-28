@@ -51,6 +51,7 @@ from wagtail.test.testapp.models import (
     EventIndex,
     EventPage,
     EventPageSpeaker,
+    EventPageSpeakerAward,
     ExcludedCopyPageNote,
     GenericSnippetPage,
     ManyToManyBlogPage,
@@ -2571,6 +2572,36 @@ class TestCreateAlias(PageFixturesMixin, TestCase):
         # Check that the alias_of field was filled in
         self.assertEqual(new_about_us.alias_of, about_us)
 
+    def test_create_alias_copies_nested_child_objects(self):
+        event = EventPage.objects.get(url_path="/home/events/christmas/")
+        award = EventPageSpeakerAward.objects.create(
+            speaker=event.speakers.get(), name="Best speaker"
+        )
+
+        alias = event.create_alias(update_slug="christmas-alias")
+
+        copied = alias.speakers.get().awards.get()
+        self.assertNotEqual(copied.pk, award.pk)
+        self.assertEqual(copied.name, award.name)
+        self.assertEqual(copied.locale, award.locale)
+        self.assertNotEqual(copied.translation_key, award.translation_key)
+        self.assertEqual(event.speakers.get().awards.get(), award)
+
+    def test_translated_alias_copies_nested_child_objects(self):
+        event = EventPage.objects.get(url_path="/home/events/christmas/")
+        award = EventPageSpeakerAward.objects.create(
+            speaker=event.speakers.get(), name="Best speaker"
+        )
+        french = Locale.objects.create(language_code="fr")
+
+        alias = event.copy_for_translation(french, copy_parents=True, alias=True)
+
+        copied = alias.speakers.get().awards.get()
+        self.assertEqual(copied.locale, french)
+        self.assertEqual(copied.translation_key, award.translation_key)
+        award.refresh_from_db()
+        self.assertEqual(award.locale, event.locale)
+
     def test_create_alias_copies_child_objects(self):
         christmas_event = EventPage.objects.get(url_path="/home/events/christmas/")
 
@@ -3051,6 +3082,24 @@ class TestCreateAlias(PageFixturesMixin, TestCase):
 
 class TestUpdateAliases(PageFixturesMixin, TestCase):
     fixtures = ["test.json"]
+
+    def test_publish_updates_nested_child_objects(self):
+        event = EventPage.objects.get(url_path="/home/events/christmas/")
+        alias = event.create_alias(update_slug="christmas-alias")
+        french = Locale.objects.create(language_code="fr")
+        translated = event.copy_for_translation(french, copy_parents=True, alias=True)
+
+        award = EventPageSpeakerAward.objects.create(
+            speaker=event.speakers.get(), name="Best speaker"
+        )
+        event.save_revision().publish()
+
+        copied = alias.speakers.get().awards.get()
+        self.assertEqual(copied.name, award.name)
+        self.assertNotEqual(copied.translation_key, award.translation_key)
+        translated_award = translated.speakers.get().awards.get()
+        self.assertEqual(translated_award.locale, french)
+        self.assertEqual(translated_award.translation_key, award.translation_key)
 
     def test_update_aliases(self):
         event_page = EventPage.objects.get(url_path="/home/events/christmas/")

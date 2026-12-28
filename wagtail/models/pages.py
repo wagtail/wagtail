@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import functools
 import logging
-import uuid
 import warnings
 from typing import TYPE_CHECKING
 
@@ -71,7 +70,7 @@ from wagtail.utils.timestamps import ensure_utc
 
 from .audit_log import BaseLogEntry, BaseLogEntryManager, LogEntryQuerySet
 from .content_types import get_default_page_content_type
-from .copying import _copy_m2m_relations
+from .copying import _copy_m2m_relations, _prepare_alias_children
 from .draft_state import DraftStateMixin
 from .i18n import Locale, TranslatableMixin
 from .locking import LockableMixin
@@ -1222,33 +1221,12 @@ class AbstractPage(
                 target=alias_updated, exclude=exclude_fields
             )
 
-            # Process child objects
-            # This has two jobs:
-            #  - If the alias is in a different locale, this updates the
-            #    locale of any translatable child objects to match
-            #  - If the alias is not a translation of the original, this
-            #    changes the translation_key field of all child objects
-            #    so they do not clash
             if child_object_map:
-                alias_is_translation = alias.translation_key == self.translation_key
-
-                def process_child_object(child_object):
-                    if isinstance(child_object, TranslatableMixin):
-                        # Child object's locale must always match the page
-                        child_object.locale = alias_updated.locale
-
-                        # If the alias isn't a translation of the original page,
-                        # change the child object's translation_keys so they are
-                        # not either
-                        if not alias_is_translation:
-                            child_object.translation_key = uuid.uuid4()
-
-                for (rel, previous_id), child_objects in child_object_map.items():
-                    if previous_id is None:
-                        for child_object in child_objects:
-                            process_child_object(child_object)
-                    else:
-                        process_child_object(child_objects)
+                _prepare_alias_children(
+                    child_object_map,
+                    locale=alias_updated.locale,
+                    reset_translation_key=alias.translation_key != self.translation_key,
+                )
 
             # Copy M2M relations
             _copy_m2m_relations(

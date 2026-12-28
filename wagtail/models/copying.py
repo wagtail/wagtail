@@ -1,7 +1,9 @@
+import uuid
+
 from django.contrib.contenttypes.fields import GenericRelation
 from django.db import models
 from modelcluster.fields import ParentalKey, ParentalManyToManyField
-from modelcluster.models import ClusterableModel
+from modelcluster.models import ClusterableModel, get_all_child_relations
 
 
 def _extract_field_data(source, exclude_fields=None):
@@ -111,3 +113,29 @@ def _copy(source, exclude_fields=None, update_attrs=None):
         child_object_map = {}
 
     return target, child_object_map
+
+
+def _prepare_alias_children(child_object_map, *, locale, reset_translation_key):
+    from wagtail.models.i18n import TranslatableMixin
+
+    # modelcluster copies the whole cluster, but its map only includes direct
+    # children. Walk their in-memory relations before the alias is saved.
+    def prepare(child):
+        if isinstance(child, TranslatableMixin):
+            if locale is not None:
+                child.locale = locale
+            if reset_translation_key:
+                child.translation_key = uuid.uuid4()
+
+        if isinstance(child, ClusterableModel):
+            for relation in get_all_child_relations(child):
+                for descendant in getattr(child, relation.get_accessor_name()).all():
+                    prepare(descendant)
+
+    for (_, previous_id), value in child_object_map.items():
+        # Unsaved children share the same map entry and are grouped in a list.
+        if previous_id is None:
+            for child in value:
+                prepare(child)
+        else:
+            prepare(value)
