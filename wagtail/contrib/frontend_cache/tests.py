@@ -328,6 +328,72 @@ class TestBackendConfiguration(SimpleTestCase):
         self.assertIsInstance(call_args[0], FrontDoorManagementClient)
         self.assertEqual(call_args[1], ["/home/events/christmas/?test=1", "/blog/"])
 
+    @mock.patch(
+        "azure.mgmt.cdn.operations.EndpointsOperations.begin_purge_content",
+        create=True,
+    )
+    def test_azure_cdn_purge_uses_current_sdk_call(self, begin_purge_content_mock):
+        backends = get_backends(
+            backend_settings={
+                "azure_cdn": {
+                    "BACKEND": "wagtail.contrib.frontend_cache.backends.AzureCdnBackend",
+                    "RESOURCE_GROUP_NAME": "test-resource-group",
+                    "CDN_PROFILE_NAME": "wagtail-io-profile",
+                    "CDN_ENDPOINT_NAME": "wagtail-io-endpoint",
+                    "CREDENTIALS": "Fake credentials",
+                    "SUBSCRIPTION_ID": "fake-subscription-id",
+                },
+            }
+        )
+        backend = backends["azure_cdn"]
+        self.assertFalse(backend._legacy_azure_library)
+
+        backend.purge("http://www.wagtail.org/home/events/christmas/?test=1")
+
+        begin_purge_content_mock.assert_called_once()
+        kwargs = begin_purge_content_mock.call_args.kwargs
+        self.assertEqual(kwargs["resource_group_name"], "test-resource-group")
+        self.assertEqual(kwargs["profile_name"], "wagtail-io-profile")
+        self.assertEqual(kwargs["endpoint_name"], "wagtail-io-endpoint")
+        self.assertEqual(
+            kwargs["content_file_paths"].content_paths,
+            ["/home/events/christmas/?test=1"],
+        )
+        self.assertNotIn("custom_headers", kwargs)
+
+    @mock.patch(
+        "azure.mgmt.frontdoor.operations.EndpointsOperations.begin_purge_content",
+        create=True,
+    )
+    def test_azure_front_door_purge_uses_current_sdk_call(
+        self, begin_purge_content_mock
+    ):
+        backends = get_backends(
+            backend_settings={
+                "azure_front_door": {
+                    "BACKEND": "wagtail.contrib.frontend_cache.backends.AzureFrontDoorBackend",
+                    "RESOURCE_GROUP_NAME": "test-resource-group",
+                    "FRONT_DOOR_NAME": "wagtail-io-front-door",
+                    "CREDENTIALS": "Fake credentials",
+                    "SUBSCRIPTION_ID": "fake-subscription-id",
+                },
+            }
+        )
+        backend = backends["azure_front_door"]
+        self.assertFalse(backend._legacy_azure_library)
+
+        backend.purge("http://www.wagtail.org/home/events/christmas/?test=1")
+
+        begin_purge_content_mock.assert_called_once()
+        kwargs = begin_purge_content_mock.call_args.kwargs
+        self.assertEqual(kwargs["resource_group_name"], "test-resource-group")
+        self.assertEqual(kwargs["front_door_name"], "wagtail-io-front-door")
+        self.assertEqual(
+            kwargs["content_file_paths"].content_paths,
+            ["/home/events/christmas/?test=1"],
+        )
+        self.assertNotIn("custom_headers", kwargs)
+
     def test_http(self):
         """Test that `HTTPBackend.purge` works when urlopen succeeds"""
         self._test_http_with_side_effect(urlopen_side_effect=None)
