@@ -1936,6 +1936,11 @@ class AbstractPage(
         # a check of the property at the class level indicates that preview_modes has been
         # overridden from whatever type we're currently in.
         page = self
+        if page.specific_class is None:
+            # The model class no longer exists in the codebase, so there is nothing to
+            # render a preview with.
+            return False
+
         if page.specific_class.preview_modes != type(page).preview_modes:
             page = page.specific
 

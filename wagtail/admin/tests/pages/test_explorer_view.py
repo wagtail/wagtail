@@ -660,6 +660,41 @@ class TestPageExplorer(WagtailTestUtils, TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "wagtailadmin/pages/explorable_index.html")
 
+    def test_explore_with_missing_page_model_and_unpublished_changes(self):
+        # Give /home/old-page/ both a draft and a scheduled revision, then turn it into a
+        # content type that doesn't correspond to a real model
+        self.old_page.save_revision()
+        self.old_page.save_revision(approved_go_live_at=local_datetime(2099, 1, 1))
+        missing_page_content_type = ContentType.objects.create(
+            app_label="tests", model="missingpage"
+        )
+        Page.objects.filter(id=self.old_page.id).update(
+            content_type=missing_page_content_type
+        )
+        self.old_page.refresh_from_db()
+        self.assertTrue(self.old_page.has_unpublished_changes)
+        self.assertIsNotNone(self.old_page.scheduled_revision)
+
+        delete_url = reverse("wagtailadmin_pages:delete", args=(self.old_page.id,))
+        view_draft_url = reverse(
+            "wagtailadmin_pages:view_draft", args=(self.old_page.id,)
+        )
+
+        # Both the listing that contains the page, and the page's own listing, should
+        # be accessible and provide a way to delete the page
+        for page in (self.root_page, self.old_page):
+            with self.subTest(page=page):
+                response = self.client.get(
+                    reverse("wagtailadmin_explore", args=(page.id,))
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(
+                    response, "wagtailadmin/pages/explorable_index.html"
+                )
+                self.assertContains(response, delete_url)
+                # The draft cannot be rendered without the model
+                self.assertNotContains(response, view_draft_url)
+
     def test_search(self):
         url = reverse("wagtailadmin_explore", args=(self.root_page.id,))
         response = self.client.get(url, {"q": "old"})

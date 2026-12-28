@@ -372,7 +372,6 @@ class ExplorableIndexView(IndexView):
             return redirect(self.index_url_name, root_page.pk)
 
         self.parent_page = self.parent_page.specific
-        self.scheduled_page = self.parent_page.get_scheduled_revision_as_object()
         self.permissions = self.parent_page.permissions_for_user(self.request.user)
 
         if self.i18n_enabled and not self.parent_page.is_root():
@@ -517,13 +516,23 @@ class ExplorableIndexView(IndexView):
         if self.parent_page.is_root():
             return MediaContainer()
 
+        if self.parent_page.specific_class is None:
+            # The page's model class no longer exists in the codebase, so its revisions
+            # cannot be loaded. Fall back to the database record, so that the page can
+            # still be browsed and deleted.
+            latest_page = self.parent_page
+            scheduled_page = None
+        else:
+            latest_page = self.parent_page.get_latest_revision_as_object()
+            scheduled_page = self.parent_page.get_scheduled_revision_as_object()
+
         side_panels = [
             PageStatusSidePanel(
-                self.parent_page.get_latest_revision_as_object(),
+                latest_page,
                 self.request,
                 show_schedule_publishing_toggle=False,
                 live_object=self.parent_page,
-                scheduled_object=self.scheduled_page,
+                scheduled_object=scheduled_page,
                 locale=self.locale,
                 translations=self.translations,
             ),
