@@ -3864,6 +3864,18 @@ class TestMakePreviewRequest(PageFixturesMixin, TestCase):
         with self.assertNumQueries(0):
             self.assertTrue(event_index.is_previewable())
 
+    def test_is_previewable_with_missing_page_model(self):
+        # Create a ContentType that doesn't correspond to a real model
+        missing_page_content_type = ContentType.objects.create(
+            app_label="tests", model="missingpage"
+        )
+        page = Page.objects.get(url_path="/home/events/")
+        Page.objects.filter(id=page.id).update(content_type=missing_page_content_type)
+        page = Page.objects.get(id=page.id)
+
+        self.assertIsNone(page.specific_class)
+        self.assertFalse(page.is_previewable())
+
 
 @unittest.skipIf(
     swapper.is_swapped("wagtailcore", "Page"),
