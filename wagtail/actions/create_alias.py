@@ -120,8 +120,11 @@ class CreatePageAliasAction(BaseAction):
         reset_translation_key,
         _mpnode_attrs,
     ):
-        from wagtail.models.copying import _copy, _copy_m2m_relations
-        from wagtail.models.i18n import TranslatableMixin
+        from wagtail.models.copying import (
+            _copy,
+            _copy_m2m_relations,
+            _prepare_alias_children,
+        )
 
         specific_page = page.specific
 
@@ -165,16 +168,11 @@ class CreatePageAliasAction(BaseAction):
             specific_page, update_attrs=update_attrs, exclude_fields=exclude_fields
         )
 
-        # Update any translatable child objects
-        for child_object in child_object_map.values():
-            if isinstance(child_object, TranslatableMixin):
-                if update_locale:
-                    child_object.locale = update_locale
-
-                # When we're not copying for translation,
-                # we should give the translation_key a new value for each child object as well.
-                if reset_translation_key:
-                    child_object.translation_key = uuid.uuid4()
+        _prepare_alias_children(
+            child_object_map,
+            locale=update_locale,
+            reset_translation_key=reset_translation_key,
+        )
 
         # Save the new page
         if _mpnode_attrs:
