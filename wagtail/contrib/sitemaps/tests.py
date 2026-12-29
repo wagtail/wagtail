@@ -470,3 +470,29 @@ class TestMultiLanguageSitemapView(WagtailTestUtils, TestCase):
                     response, "<loc>http://localhost/public-in-french/</loc>", count=1
                 )
                 self.assertNotContains(response, "private-in-english")
+
+    @override_settings(
+        CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+    )
+    def test_sitemap_with_alternates_query_count_does_not_scale_with_pages(self):
+        # Warm Site and ContentType caches so query counts only reflect sitemap work
+        request = RequestFactory().get("/sitemap.xml")
+        Site.find_for_request(request)
+        Site.get_site_root_paths()
+
+        with self.assertNumQueries(10):
+            sitemap = Sitemap(request, alternates=True)
+            urls_before = sitemap.get_urls(1, get_current_site(request), "http")
+
+        # Add more translated pages across all three locales; query count must stay constant
+        for i in range(4):
+            en_page = TestPage(title=f"Extra {i}", slug=f"extra-{i}")
+            self.en_blog_index.add_child(instance=en_page)
+            en_page.copy_for_translation(self.fr_locale).save_revision().publish()
+            en_page.copy_for_translation(self.de_locale).save_revision().publish()
+
+        with self.assertNumQueries(10):
+            sitemap = Sitemap(request, alternates=True)
+            urls_after = sitemap.get_urls(1, get_current_site(request), "http")
+
+        self.assertEqual(len(urls_after), len(urls_before) + 12)
