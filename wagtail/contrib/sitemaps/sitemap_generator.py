@@ -63,7 +63,7 @@ class Sitemap(DjangoSitemap):
             model.objects.filter(
                 translation_key__in=[page.translation_key for page in page_instances]
             )
-            .select_related("locale")
+            .select_related("locale", for_specific_subqueries=True)
             .live()
             .public()
             .defer_streamfields()
