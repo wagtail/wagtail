@@ -33,9 +33,9 @@ class TestPageLinktypeHandler(PageFixturesMixin, TestCase):
         result = PageLinkHandler.expand_db_attributes({"id": 0})
         self.assertEqual(result, "<a>")
 
-    def test_expand_db_attributes_not_for_editor(self):
+    def test_expand_db_attributes_page_has_no_url(self):
         result = PageLinkHandler.expand_db_attributes({"id": 1})
-        self.assertEqual(result, '<a href="None">')
+        self.assertEqual(result, "<a>")
 
 
 @override_settings(

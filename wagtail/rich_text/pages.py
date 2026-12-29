@@ -29,10 +29,11 @@ class PageLinkHandler(LinkHandler):
 
     @classmethod
     def expand_db_attributes_many(cls, attrs_list: list[dict]) -> list[str]:
-        return [
-            '<a href="%s">' % escape(page.localized.url) if page else "<a>"
-            for page in cls.get_many(attrs_list)
-        ]
+        links = []
+        for page in cls.get_many(attrs_list):
+            url = page.localized.url if page is not None else None
+            links.append(f'<a href="{escape(url)}">' if url is not None else "<a>")
+        return links
 
     @classmethod
     def extract_references(self, attrs):
