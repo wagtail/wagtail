@@ -4,7 +4,9 @@ from urllib.parse import parse_qs, urlsplit
 import swapper
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
+from django.db import connection
 from django.test import TestCase, TransactionTestCase, override_settings, tag
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils.html import escape
 from django.utils.http import urlencode
@@ -842,6 +844,25 @@ class TestChooserSearch(PageFixturesMixin, WagtailTestUtils, TransactionTestCase
             response = self.get({"q": "Test"})
         self.assertEqual(len(response.context["pages"]), 1)
         self.assertEqual(response.context["pages"][0].specific, page)
+
+    @override_settings(WAGTAIL_I18N_ENABLED=True)
+    def test_search_prefetches_locale_without_n_plus_one(self):
+        # Create multiple depth=2 translations so PageTitleColumn renders
+        # page.locale.get_display_name for each result.
+        for code in ("fr", "de", "es"):
+            locale = Locale.objects.create(language_code=code)
+            translated = self.root_page.copy_for_translation(locale)
+            translated.title = f"foobarbaz {code}"
+            translated.save()
+
+        response = self.get({"q": "foobarbaz"})
+        self.assertEqual(response.status_code, 200)
+        self.assertGreaterEqual(len(response.context["pages"]), 4)
+        for page in response.context["pages"]:
+            self.assertIn("locale", page._state.fields_cache)
+            # Accessing page.locale must not hit the database
+            with self.assertNumQueries(0):
+                self.assertTrue(page.locale.language_code)
 
 
 class TestAutomaticRootPageDetection(WagtailTestUtils, TestCase):
@@ -2008,3 +2029,29 @@ class TestPageChooserLocaleSelector(PageFixturesMixin, WagtailTestUtils, TestCas
 
         switch_to_french_url = self.get_choose_page_url(params=params + "&locale=fr")
         self.assertIn(escape(switch_to_french_url), html)
+
+    def test_browse_prefetches_locale_without_n_plus_one(self):
+        locale_table = Locale._meta.db_table
+        url = reverse("wagtailadmin_choose_page")
+
+        with CaptureQueriesContext(connection) as before_queries:
+            response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        locale_queries_before = sum(
+            1 for q in before_queries if f'FROM "{locale_table}"' in q["sql"]
+        )
+
+        # Add more depth=2 translations so BrowseView renders locale labels for each
+        for code in ("de", "es", "it"):
+            locale = Locale.objects.create(language_code=code)
+            self.root_page.copy_for_translation(locale).save()
+
+        with CaptureQueriesContext(connection) as after_queries:
+            response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        locale_queries_after = sum(
+            1 for q in after_queries if f'FROM "{locale_table}"' in q["sql"]
+        )
+        self.assertEqual(locale_queries_after, locale_queries_before)
+        for page in response.context["pagination_page"]:
+            self.assertIn("locale", page._state.fields_cache)

@@ -229,7 +229,7 @@ class BrowseView(View):
         # Get children of parent page (without streamfields)
         pages = self.parent_page.get_children().defer_streamfields().specific()
         if self.i18n_enabled:
-            pages = pages.select_related("locale")
+            pages = pages.select_related("locale", for_specific_subqueries=True)
         return pages
 
     def filter_object_list(self, pages):
@@ -513,7 +513,7 @@ class SearchView(View):
             request.user, "choose"
         )
         if self.i18n_enabled:
-            pages = pages.select_related("locale")
+            pages = pages.select_related("locale", for_specific_subqueries=True)
 
         # allow hooks to modify the queryset
         for hook in hooks.get_hooks("construct_page_chooser_queryset"):
