@@ -715,9 +715,11 @@ This hook runs only when deleting a page through the deletion view at `/admin/pa
 
 ### `before_delete_page`
 
-Called at the beginning of the "delete page" view passing in the request and the page object.
+Called with the request and the page object when the "delete page" view displays the confirmation form (`GET`) and again when the user submits it (`POST`).
 
-Uses the same behavior as `before_create_page`, and is run for both `GET` and `POST` requests.
+As with [](before_create_page), you can return an HTTP response to override the default behavior.
+
+The user can leave the confirmation form without deleting the page. If you need to clean up related data after deletion, see [](after_delete_page).
 
 ```python
 from django.shortcuts import redirect
