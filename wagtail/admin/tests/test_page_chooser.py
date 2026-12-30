@@ -862,7 +862,7 @@ class TestChooserSearch(PageFixturesMixin, WagtailTestUtils, TransactionTestCase
             self.assertIn("locale", page._state.fields_cache)
             # Accessing page.locale must not hit the database
             with self.assertNumQueries(0):
-                _ = page.locale.language_code
+                self.assertTrue(page.locale.language_code)
 
 
 class TestAutomaticRootPageDetection(WagtailTestUtils, TestCase):
