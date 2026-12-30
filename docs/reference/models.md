@@ -289,9 +289,29 @@ See also [django-treebeard](inv:treebeard:std:doc#index)'s [node API](inv:treebe
 
     .. automethod:: get_ancestors
 
+    .. method:: is_descendant_of(page)
+
+        Returns ``True`` if the current page is a child, grandchild, or more distant descendant of the given page.
+        A page is not a descendant of itself.
+
     .. automethod:: get_descendants
 
     .. automethod:: get_siblings
+
+    .. method:: is_sibling_of(page)
+
+        Returns ``True`` if the two pages share a parent. A page counts as its own sibling.
+
+    .. method:: get_prev_sibling()
+
+        Returns the previous sibling in menu order, or ``None`` if the current page is the first child of its parent.
+
+    .. method:: get_next_sibling()
+
+        Returns the next sibling in menu order, or ``None`` if the current page is the last child of its parent.
+
+        Both ``get_prev_sibling()`` and ``get_next_sibling()`` can return unpublished pages.
+        To skip unpublished pages when building a "Next" link, use ``page.get_next_siblings().live().first()``.
 
     .. automethod:: get_translations
 
