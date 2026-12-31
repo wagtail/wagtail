@@ -82,11 +82,34 @@ work as before but would need to be updated in order to see any new images.
 .. autofunction:: get_image_model_string
 ```
 
+## Storing renditions separately
+
+By default, Wagtail stores original images and their renditions using Django's default storage.
+You can store renditions separately without defining a custom image model.
+For example, to keep originals on the default storage and save renditions on a local disk, add a `renditions` alias to your existing [`STORAGES`](inv:django#STORAGES) dictionary in `settings.py`:
+
+```python
+STORAGES["renditions"] = {
+    "BACKEND": "django.core.files.storage.FileSystemStorage",
+    "OPTIONS": {
+        "location": "/var/www/renditions",
+        "base_url": "/renditions/",
+    },
+}
+WAGTAILIMAGES_RENDITION_STORAGE = "renditions"
+```
+
+Configure your web server to serve `/var/www/renditions/` at `/renditions/`.
+For example, a rendition named `images/photo.width-400.jpg` has the URL `/renditions/images/photo.width-400.jpg`.
+
+To use a remote backend such as one provided by [django-storages](https://django-storages.readthedocs.io/), configure the alias with that backend's settings instead.
+See [](wagtailimages_rendition_storage) and [](user_uploaded_files).
+
 (custom_image_model_upload_location)=
 
 ## Overriding the upload location
 
-The following methods can be overridden on your custom `Image` or `Rendition` models to customize how the original and rendition image files get stored.
+To change the file path within a storage backend, override `get_upload_to` on your custom `Image` model for originals or your custom `Rendition` model for renditions.
 
 ```{eval-rst}
 .. automodule:: wagtail.images.models
