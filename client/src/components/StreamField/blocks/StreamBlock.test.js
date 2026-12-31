@@ -1,5 +1,6 @@
 import $ from 'jquery';
 import * as uuid from 'uuid';
+import { Widget } from '../../Widget';
 import { FieldBlockDefinition } from './FieldBlock';
 import { StreamBlockDefinition } from './StreamBlock';
 import { BlockGroupDefinition, StructBlockDefinition } from './StructBlock';
@@ -53,6 +54,62 @@ class DummyWidgetDefinition {
     };
   }
 }
+
+describe('StreamBlock field labels', () => {
+  const renderFields = (html) => {
+    const field = new FieldBlockDefinition('author', new Widget(html), {
+      label: 'Author & editor',
+      classname: 'w-field w-field--char_field w-field--text_input',
+      required: true,
+      icon: 'user',
+    });
+    const stream = new StreamBlockDefinition(
+      'people',
+      [['', [field]]],
+      {},
+      { blockCounts: {} },
+    );
+    document.body.innerHTML = '<div id="placeholder"></div>';
+    stream.render($('#placeholder'), 'people', [
+      { id: 'one', type: 'author', value: 'Jane' },
+      { id: 'two', type: 'author', value: 'Sam' },
+    ]);
+    return document.querySelectorAll('[data-field-input] input');
+  };
+
+  test('each field is labelled by its own block type, without the current value', () => {
+    const inputs = renderFields('<input id="__ID__" name="__NAME__">');
+    expect(inputs).toHaveLength(2);
+    inputs.forEach((input) => {
+      const label = document.getElementById(
+        input.getAttribute('aria-labelledby'),
+      );
+      const heading = input
+        .closest('[data-panel]')
+        .querySelector('[data-panel-heading]');
+      expect(heading.contains(label)).toBe(true);
+      expect(label.textContent).toBe('Author & editor');
+    });
+  });
+
+  test.each([
+    '<label for="__ID__">Name</label><input id="__ID__" name="__NAME__">',
+    '<input id="__ID__" name="__NAME__" aria-label="Name">',
+    '<input type="hidden" id="__ID__" name="__NAME__">',
+    '<input type="submit" id="__ID__" name="__NAME__">',
+    '<input name="__NAME__">',
+  ])('does not add an extra label for %s', (html) => {
+    const [input] = renderFields(html);
+    expect(input.hasAttribute('aria-labelledby')).toBe(false);
+  });
+
+  test('preserves the widget’s own aria-labelledby', () => {
+    const [input] = renderFields(
+      '<span id="__ID__-name">Name</span><input id="__ID__" name="__NAME__" aria-labelledby="__ID__-name">',
+    );
+    expect(input.getAttribute('aria-labelledby')).toBe(`${input.id}-name`);
+  });
+});
 
 describe('telepath: wagtail.blocks.StreamBlock', () => {
   let boundBlock;
