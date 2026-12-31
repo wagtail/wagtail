@@ -6,6 +6,7 @@ import {
   ClientErrorCode,
   HydrationError,
 } from './AutosaveController';
+import { UnsavedController } from './UnsavedController';
 
 jest.useFakeTimers();
 
@@ -905,6 +906,341 @@ describe('AutosaveController', () => {
 
       expect(getIndicatorState()).toBe('idle');
       expect(getTooltipContent()).toBe('');
+    });
+  });
+
+  describe('interaction with UnsavedController', () => {
+    const setupWithUnsaved = async (inner = '') => {
+      document.body.innerHTML = /* html */ `
+        <form
+          action="/autosave/"
+          method="post"
+          data-controller="w-unsaved w-autosave"
+          data-action="
+            w-unsaved#submit
+            beforeunload@window->w-unsaved#confirm
+            w-unsaved:add->w-autosave#save:prevent
+            w-autosave:success->w-unsaved#clear
+          "
+          data-w-unsaved-confirmation-value="true"
+        >
+          <input type="text" name="title" value="Autosave title" />
+          ${inner}
+        </form>
+        <div
+          id="w-autosave-indicator"
+          data-controller="w-tooltip w-autosave"
+          data-w-tooltip-content-value=""
+          data-action="
+            w-autosave:save@document->w-autosave#updateIndicator
+            w-autosave:success@document->w-autosave#updateIndicator
+            w-autosave:error@document->w-autosave#updateIndicator
+          "
+        ></div>
+      `;
+
+      application = Application.start();
+      application.register('w-autosave', AutosaveController);
+      application.register('w-unsaved', UnsavedController);
+
+      await Promise.resolve();
+      // Let UnsavedController capture the initial baseline after its 2000ms delay.
+      await jest.advanceTimersByTimeAsync(2000);
+
+      const form = document.querySelector('form');
+      const input = form.querySelector('input[name="title"]');
+      const indicator = document.getElementById('w-autosave-indicator');
+      const clearHandler = jest.fn();
+      form.addEventListener('w-unsaved:clear', clearHandler);
+      return { form, input, indicator, clearHandler };
+    };
+
+    const mockDeferredJson = (
+      payload = { success: true, pk: 123, revision_id: 456 },
+    ) => {
+      const deferred = Promise.withResolvers();
+      fetch.mockImplementationOnce(() =>
+        deferred.promise.then(() => ({
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => payload,
+        })),
+      );
+      return deferred;
+    };
+
+    const wouldWarnBeforeUnload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    const expectSavedAndStable = async (
+      form,
+      indicator,
+      clearHandler,
+      expectedFetches,
+      expectedClears = 1,
+    ) => {
+      expect(form.getAttribute('data-w-unsaved-has-edits-value')).toBe('false');
+      expect(wouldWarnBeforeUnload()).toBe(false);
+      expect(indicator.getAttribute('data-w-autosave-state-value')).toBe(
+        'saved',
+      );
+      await jest.advanceTimersByTimeAsync(5000);
+      expect(clearHandler).toHaveBeenCalledTimes(expectedClears);
+      expect(fetch).toHaveBeenCalledTimes(expectedFetches);
+    };
+
+    it('preserves edits made while a fast autosave request is in flight', async () => {
+      const { form, input, indicator, clearHandler } = await setupWithUnsaved();
+      const response1 = mockDeferredJson();
+      const response2 = mockDeferredJson();
+
+      // check (500ms) + notify (530ms) + submit debounce (500ms)
+      input.value = 'Autosave title first';
+      await jest.advanceTimersByTimeAsync(1530);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch.mock.calls[0][1].body.get('title')).toBe(
+        'Autosave title first',
+      );
+
+      // Edit again and resolve before the next UnsavedController poll (+470ms).
+      await jest.advanceTimersByTimeAsync(100);
+      input.value = 'Autosave title first second';
+      await jest.advanceTimersByTimeAsync(200);
+      response1.resolve();
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(form.getAttribute('data-w-unsaved-has-edits-value')).toBe('true');
+      expect(wouldWarnBeforeUnload()).toBe(true);
+      expect(clearHandler).not.toHaveBeenCalled();
+      // Without cross-controller coupling, w-autosave:success transiently sets 'saved'
+      // until the next w-unsaved:add triggers the follow-up save.
+      expect(indicator.getAttribute('data-w-autosave-state-value')).toBe(
+        'saved',
+      );
+
+      // Next poll (+170ms) + notify (+530ms) + submit debounce (+500ms) sends the second edit.
+      await jest.advanceTimersByTimeAsync(1200);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch.mock.calls[1][1].body.get('title')).toBe(
+        'Autosave title first second',
+      );
+      expect(fetch.mock.calls[1][1].body.get('overwrite_revision_id')).toBe(
+        '456',
+      );
+      expect(indicator.getAttribute('data-w-autosave-state-value')).toBe(
+        'saving',
+      );
+
+      response2.resolve();
+      await jest.advanceTimersByTimeAsync(0);
+      await expectSavedAndStable(form, indicator, clearHandler, 2);
+    });
+
+    it('preserves queued single-flight saves for slow autosave responses without duplicate requests', async () => {
+      const { form, input, indicator, clearHandler } = await setupWithUnsaved();
+      const response1 = mockDeferredJson();
+      const response2 = mockDeferredJson();
+
+      input.value = 'Autosave title first';
+      await jest.advanceTimersByTimeAsync(1530);
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      // Edit again and keep request #1 pending for 3000ms so a second w-unsaved:add queues.
+      await jest.advanceTimersByTimeAsync(100);
+      input.value = 'Autosave title first second';
+      await jest.advanceTimersByTimeAsync(2900);
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      response1.resolve();
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(form.getAttribute('data-w-unsaved-has-edits-value')).toBe('true');
+      expect(wouldWarnBeforeUnload()).toBe(true);
+      expect(clearHandler).not.toHaveBeenCalled();
+      // The queued follow-up save immediately dispatches w-autosave:save on the next microtask.
+      expect(indicator.getAttribute('data-w-autosave-state-value')).toBe(
+        'saving',
+      );
+
+      await jest.advanceTimersByTimeAsync(500);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch.mock.calls[1][1].body.get('title')).toBe(
+        'Autosave title first second',
+      );
+      expect(fetch.mock.calls[1][1].body.get('overwrite_revision_id')).toBe(
+        '456',
+      );
+
+      // Keep request #2 pending past another poll/notify cycle to verify no duplicate save is queued.
+      await jest.advanceTimersByTimeAsync(1500);
+      expect(fetch).toHaveBeenCalledTimes(2);
+
+      response2.resolve();
+      await jest.advanceTimersByTimeAsync(0);
+      await expectSavedAndStable(form, indicator, clearHandler, 2);
+    });
+
+    it('preserves multiple edits including edits during the submit debounce window', async () => {
+      const { form, input, indicator, clearHandler } = await setupWithUnsaved();
+      const response1 = mockDeferredJson();
+      const response2 = mockDeferredJson();
+
+      // Stop right when w-unsaved:add fires and AutosaveController captures FormData.
+      input.value = 'Edit 1';
+      await jest.advanceTimersByTimeAsync(1030);
+      expect(fetch).toHaveBeenCalledTimes(0);
+
+      // Edit during the 500ms autosave submit debounce before fetch #1 starts.
+      await jest.advanceTimersByTimeAsync(170);
+      input.value = 'Edit 2';
+
+      // Poll runs at +300ms (t = 3500); fetch #1 starts at +330ms (t = 3530).
+      await jest.advanceTimersByTimeAsync(330);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch.mock.calls[0][1].body.get('title')).toBe('Edit 1');
+
+      // Resolve before the second notify fires at t = 4030.
+      await jest.advanceTimersByTimeAsync(300);
+      response1.resolve();
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(form.getAttribute('data-w-unsaved-has-edits-value')).toBe('true');
+      expect(wouldWarnBeforeUnload()).toBe(true);
+
+      // Make a third edit before the next poll (at t = 4000) so only the latest state is sent.
+      await jest.advanceTimersByTimeAsync(50);
+      input.value = 'Edit 3';
+
+      // Poll (t = 4000) + notify (t = 4530) + submit debounce (t = 5030).
+      await jest.advanceTimersByTimeAsync(1150);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch.mock.calls[1][1].body.get('title')).toBe('Edit 3');
+
+      response2.resolve();
+      await jest.advanceTimersByTimeAsync(0);
+      await expectSavedAndStable(form, indicator, clearHandler, 2);
+    });
+
+    it('clears unsaved state without resaving when an in-flight edit is reverted to the saved baseline', async () => {
+      const { form, input, indicator, clearHandler } = await setupWithUnsaved();
+      const response1 = mockDeferredJson();
+
+      input.value = 'Saved edit';
+      await jest.advanceTimersByTimeAsync(1530);
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      await jest.advanceTimersByTimeAsync(100);
+      input.value = 'Temporary edit';
+      await jest.advanceTimersByTimeAsync(200);
+      response1.resolve();
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(form.getAttribute('data-w-unsaved-has-edits-value')).toBe('true');
+      expect(wouldWarnBeforeUnload()).toBe(true);
+
+      // Revert before the next poll.
+      input.value = 'Saved edit';
+      await jest.advanceTimersByTimeAsync(170);
+      await expectSavedAndStable(form, indicator, clearHandler, 1);
+    });
+
+    it('handles field_updates alongside a slow in-flight edit without duplicate requests', async () => {
+      const { form, input, indicator, clearHandler } =
+        await setupWithUnsaved(/* html */ `
+          <input type="hidden" name="child_items-INITIAL_FORMS" value="0" />
+        `);
+      const initialForms = form.querySelector(
+        'input[name="child_items-INITIAL_FORMS"]',
+      );
+      const response1 = mockDeferredJson({
+        success: true,
+        pk: 123,
+        revision_id: 456,
+        field_updates: {
+          'child_items-INITIAL_FORMS': '1',
+          'nonexistent-field': '999',
+        },
+      });
+      const response2 = mockDeferredJson();
+
+      input.value = 'First edit';
+      await jest.advanceTimersByTimeAsync(1530);
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      // Edit again and wait long enough for E2 to queue while request #1 is pending.
+      await jest.advanceTimersByTimeAsync(100);
+      input.value = 'First edit second';
+      await jest.advanceTimersByTimeAsync(2900);
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      response1.resolve();
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(initialForms.value).toBe('1');
+      expect(form.getAttribute('data-w-unsaved-has-edits-value')).toBe('true');
+      expect(wouldWarnBeforeUnload()).toBe(true);
+
+      await jest.advanceTimersByTimeAsync(500);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch.mock.calls[1][1].body.get('title')).toBe(
+        'First edit second',
+      );
+      expect(fetch.mock.calls[1][1].body.get('child_items-INITIAL_FORMS')).toBe(
+        '1',
+      );
+      expect(fetch.mock.calls[1][1].body.get('overwrite_revision_id')).toBe(
+        '456',
+      );
+
+      // Hold request #2 past a poll/notify cycle to confirm field_updates did not queue a 3rd save.
+      await jest.advanceTimersByTimeAsync(1500);
+      expect(fetch).toHaveBeenCalledTimes(2);
+
+      response2.resolve();
+      await jest.advanceTimersByTimeAsync(0);
+      await expectSavedAndStable(form, indicator, clearHandler, 2);
+    });
+
+    it('excludes synthetic fields injected by autosave and save listeners while preserving real inputs', async () => {
+      const { form, input, indicator, clearHandler } =
+        await setupWithUnsaved(/* html */ `
+          <input type="hidden" name="overwrite_revision_id" value="100" />
+        `);
+      form.addEventListener('w-autosave:save', (event) => {
+        event.detail.formData.append('custom_synthetic', 'injected');
+      });
+      const response1 = mockDeferredJson();
+      const response2 = mockDeferredJson();
+
+      input.value = 'First edit';
+      await jest.advanceTimersByTimeAsync(1530);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch.mock.calls[0][1].body.get('custom_synthetic')).toBe(
+        'injected',
+      );
+      response1.resolve();
+      await jest.advanceTimersByTimeAsync(0);
+      await expectSavedAndStable(form, indicator, clearHandler, 1);
+
+      // Second save overwrites overwrite_revision_id in the request payload to '456',
+      // while the real hidden input remains '100'. Neither synthetic override nor
+      // custom_synthetic should leave the form dirty.
+      input.value = 'Second edit';
+      await jest.advanceTimersByTimeAsync(1530);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch.mock.calls[1][1].body.get('overwrite_revision_id')).toBe(
+        '456',
+      );
+      expect(fetch.mock.calls[1][1].body.get('custom_synthetic')).toBe(
+        'injected',
+      );
+      response2.resolve();
+      await jest.advanceTimersByTimeAsync(0);
+      await expectSavedAndStable(form, indicator, clearHandler, 2, 2);
     });
   });
 });

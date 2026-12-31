@@ -92,45 +92,56 @@ export class UnsavedController extends Controller<HTMLFormElement> {
   }
 
   /**
-   * Resolve the form's `formData` into a comparable string with any
-   * unrelated data cleaned from the value.
+   * Serialize the given `FormData` into a comparable string with any
+   * unrelated data cleaned from the value, without mutating the source.
    *
    * Include handling of File field data to determine a comparable value.
    * @see https://developer.mozilla.org/en-US/docs/Web/API/File
    */
-  get formData() {
-    const exclude = [
+  serializeFormData(formData: FormData) {
+    const exclude = new Set([
       'csrfmiddlewaretoken',
       'loaded_revision_id',
       'loaded_revision_created_at',
       'next',
-    ];
-    const formData = new FormData(this.element);
-    exclude.forEach((key) => formData.delete(key));
+    ]);
+    const params = new URLSearchParams();
+    const handledFiles = new Set<string>();
 
     // Replace File objects with a comparable representation
     // and remove comment form data as it's handled separately
-    for (const key of [...formData.keys()]) {
-      if (key.startsWith('comments-')) {
-        formData.delete(key);
-      } else if (formData.get(key) instanceof File) {
-        // Use getAll to handle multi-file inputs
-        const files = formData.getAll(key).flatMap((file: File) => [
-          ['name', file.name],
-          ['size', `${file.size}`],
-          ['type', file.type],
-        ]);
-        formData.set(key, new URLSearchParams(files).toString());
+    for (const [key, value] of formData.entries()) {
+      if (
+        !exclude.has(key) &&
+        !key.startsWith('comments-') &&
+        !handledFiles.has(key)
+      ) {
+        if (formData.get(key) instanceof File) {
+          handledFiles.add(key);
+          // Use getAll to handle multi-file inputs
+          const files = formData.getAll(key).flatMap((file: File) => [
+            ['name', file.name],
+            ['size', `${file.size}`],
+            ['type', file.type],
+          ]);
+          params.append(key, new URLSearchParams(files).toString());
+        } else {
+          params.append(key, String(value));
+        }
       }
     }
 
     // Convert FormData to string for comparison, using URLSearchParams
     // instead of JSON.stringify() to handle multi-valued fields.
-    return new URLSearchParams(
-      // FormData may contain File objects, but we've converted them above.
-      // https://github.com/microsoft/TypeScript/issues/30584
-      formData as unknown as Record<string, string>,
-    ).toString();
+    return params.toString();
+  }
+
+  /**
+   * Resolve the form's `formData` into a comparable string with any
+   * unrelated data cleaned from the value.
+   */
+  get formData() {
+    return this.serializeFormData(new FormData(this.element));
   }
 
   /**
@@ -213,12 +224,47 @@ export class UnsavedController extends Controller<HTMLFormElement> {
 
   /**
    * Clear the tracking changes values and messages.
+   * When triggered with an event carrying `detail.formData` (such as
+   * `w-autosave:success`), that snapshot becomes the new baseline so edits
+   * made after it was captured remain marked as unsaved.
    */
-  clear() {
-    this.setInitialFormData();
-    this.hasEditsValue = false;
+  clear(event?: Event) {
+    const detail = event instanceof CustomEvent ? event.detail : undefined;
+    const formData = detail?.formData;
+    let hasEdits = false;
+    if (formData instanceof FormData) {
+      const savedFormData = this.serializeFormData(formData);
+      this.initialFormData = savedFormData;
+      this.dispatch('watch-edits', {
+        cancelable: false,
+        detail: { initialFormData: savedFormData },
+      });
+      hasEdits = this.formData !== savedFormData;
+      if (!hasEdits) {
+        this.previousFormData = savedFormData;
+      } else if (this.previousFormData) {
+        const fieldUpdates = detail?.response?.field_updates;
+        if (fieldUpdates && typeof fieldUpdates === 'object') {
+          const previousParams = new URLSearchParams(this.previousFormData);
+          let updated = false;
+          for (const [key, value] of Object.entries(fieldUpdates)) {
+            if (previousParams.getAll(key).length === 1) {
+              previousParams.set(key, String(value));
+              updated = true;
+            }
+          }
+          if (updated) {
+            this.previousFormData = previousParams.toString();
+          }
+        }
+      }
+    } else {
+      this.setInitialFormData();
+    }
+
     this.hasCommentsValue = false;
     this.forceValue = false;
+    this.hasEditsValue = hasEdits;
   }
 
   /**
