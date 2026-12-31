@@ -121,6 +121,22 @@ export class BaseSequenceChild extends EventTarget {
       capabilities,
     );
 
+    // Use only the block type, as the rest of the heading includes the
+    // current value. Leave widgets with their own labels alone.
+    if (this.block.idForLabel && blockTypeLabel) {
+      const input = document.getElementById(this.block.idForLabel);
+      if (
+        input?.labels?.length === 0 &&
+        this.element.contains(input) &&
+        !input.matches('[aria-label], [aria-labelledby]') &&
+        !['button', 'submit', 'reset', 'image'].includes(input.type)
+      ) {
+        const label = this.element.querySelector('.c-sf-block__type');
+        label.id = `${this.prefix}-label`;
+        input.setAttribute('aria-labelledby', label.id);
+      }
+    }
+
     initCollapsiblePanel(this.element.querySelector('[data-panel-toggle]'));
 
     if (collapsed) {
