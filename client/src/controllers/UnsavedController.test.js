@@ -636,6 +636,81 @@ describe('UnsavedController', () => {
       expect(events['w-unsaved:add']).toHaveLength(2);
       expect(events['w-unsaved:clear']).toHaveLength(2);
     });
+
+    it('should keep unsaved state when cleared with a stale formData snapshot', async () => {
+      await setup();
+
+      const form = document.querySelector('form');
+      const input = document.getElementById('name');
+      const controller = application.getControllerForElementAndIdentifier(
+        form,
+        'w-unsaved',
+      );
+
+      input.value = 'First edit';
+      await jest.advanceTimersByTimeAsync(500);
+      await jest.advanceTimersByTimeAsync(530);
+
+      expect(form.getAttribute('data-w-unsaved-has-edits-value')).toEqual(
+        'true',
+      );
+      expect(events['w-unsaved:add']).toHaveLength(1);
+
+      const savedSnapshot = new FormData(form);
+      // Add an unrelated comment field to verify it is excluded without mutating savedSnapshot.
+      savedSnapshot.set('comments-TOTAL_FORMS', '1');
+
+      input.value = 'Second edit';
+
+      controller.clear(
+        new CustomEvent('w-autosave:success', {
+          detail: { formData: savedSnapshot },
+        }),
+      );
+
+      expect(savedSnapshot.get('comments-TOTAL_FORMS')).toEqual('1');
+      expect(form.getAttribute('data-w-unsaved-has-edits-value')).toEqual(
+        'true',
+      );
+      expect(events['w-unsaved:clear']).toHaveLength(1);
+
+      // The next check cycle must detect the edit relative to the saved baseline and notify again.
+      await jest.advanceTimersByTimeAsync(500);
+      await jest.advanceTimersByTimeAsync(530);
+
+      expect(events['w-unsaved:add']).toHaveLength(2);
+
+      // Clearing with a snapshot matching the live form marks the form clean.
+      controller.clear(
+        new CustomEvent('w-autosave:success', {
+          detail: { formData: new FormData(form) },
+        }),
+      );
+
+      expect(form.getAttribute('data-w-unsaved-has-edits-value')).toEqual(
+        'false',
+      );
+      await jest.advanceTimersByTimeAsync(530);
+      expect(events['w-unsaved:clear']).toHaveLength(2);
+
+      // Verify serializeFormData preserves interleaved multi-valued field order
+      // and File metadata without mutating the source FormData.
+      const multiFormData = new FormData();
+      multiFormData.append('tag', 'a');
+      multiFormData.append('name', 'Second edit');
+      multiFormData.append('tag', 'b');
+      multiFormData.append(
+        'doc',
+        new File(['hello'], 'note.txt', { type: 'text/plain' }),
+      );
+      multiFormData.append('comments-0-text', 'ignored');
+      const serialized = controller.serializeFormData(multiFormData);
+      expect(serialized).toEqual(
+        'tag=a&name=Second+edit&tag=b&doc=name%3Dnote.txt%26size%3D5%26type%3Dtext%252Fplain',
+      );
+      expect(multiFormData.get('comments-0-text')).toEqual('ignored');
+      expect(multiFormData.get('doc')).toBeInstanceOf(File);
+    });
   });
 
   describe('handling comments data', () => {

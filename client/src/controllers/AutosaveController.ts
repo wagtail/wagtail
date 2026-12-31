@@ -80,6 +80,12 @@ export interface AutosaveSuccessDetail {
   trigger?: Event;
   response: AutosaveSuccessResponse;
   data: AutosaveSuccessResponse;
+  /**
+   * Snapshot of the real form controls as captured for this save (with server
+   * `field_updates` applied), excluding synthetic fields such as
+   * `overwrite_revision_id` or entries injected by `w-autosave:save` listeners.
+   */
+  formData?: FormData;
   timestamp: Date;
 }
 
@@ -209,6 +215,12 @@ export class AutosaveController extends Controller<
       return;
     }
     const formData = new FormData(this.element);
+    // Snapshot real form controls before Wagtail injects overwrite_revision_id
+    // or w-autosave:save listeners add synthetic fields.
+    const savedFormData = new FormData();
+    for (const [key, value] of formData.entries()) {
+      savedFormData.append(key, value);
+    }
     if (this.revisionIdValue) {
       formData.set('overwrite_revision_id', `${this.revisionIdValue}`);
     }
@@ -218,6 +230,7 @@ export class AutosaveController extends Controller<
         cancelable: true,
         detail: { formData, trigger: event },
       }) as CustomEvent<AutosaveSaveDetail>,
+      savedFormData,
     ).finally(() => {
       this.submitPromise = null;
       if (this.lastTriggerEvent === event) {
@@ -240,8 +253,14 @@ export class AutosaveController extends Controller<
    * If the event's default is prevented, no action is taken.
    */
   submit: DebouncibleFunction<
-    (event: CustomEvent<AutosaveSaveDetail>) => Promise<void>
-  > = async ({ defaultPrevented, detail: { formData, trigger: event } }) => {
+    (
+      event: CustomEvent<AutosaveSaveDetail>,
+      savedFormData?: FormData,
+    ) => Promise<void>
+  > = async (
+    { defaultPrevented, detail: { formData, trigger: event } },
+    savedFormData,
+  ) => {
     if (defaultPrevented) return Promise.resolve();
     const form = this.element as HTMLFormElement;
     const requestInit: RequestInit = {
@@ -276,6 +295,9 @@ export class AutosaveController extends Controller<
             HTMLInputElement | HTMLTextAreaElement | null;
           if (field) {
             field.value = fieldValue;
+            if (savedFormData?.has(fieldName)) {
+              savedFormData.set(fieldName, fieldValue);
+            }
           }
         }
       }
@@ -307,6 +329,7 @@ export class AutosaveController extends Controller<
             detail: {
               response,
               data: response,
+              formData: savedFormData,
               trigger: event,
             },
           });
