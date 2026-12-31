@@ -6,6 +6,31 @@ import { getViolationMessage } from './contentChecker';
 
 let nextAnnotationId = 0;
 
+// The body can be an offsetParent even when absolute offsets are relative
+// to the initial containing block. A static body can also establish its own
+// containing block through transforms, filters or containment.
+function bodyIsContainingBlock(style: CSSStyleDeclaration) {
+  const willChange = style.getPropertyValue('will-change').split(/,\s*/);
+  return (
+    style.position !== 'static' ||
+    style.transformStyle === 'preserve-3d' ||
+    style.contentVisibility === 'auto' ||
+    /\b(layout|paint|strict|content)\b/.test(style.contain) ||
+    [
+      'transform',
+      'translate',
+      'rotate',
+      'scale',
+      'perspective',
+      'filter',
+      'backdrop-filter',
+    ].some((property) => {
+      const value = style.getPropertyValue(property);
+      return (value && value !== 'none') || willChange.includes(property);
+    })
+  );
+}
+
 /**
  * Lightweight inline annotation that displays CMS information or interactions
  * related to a specific page element.
@@ -123,21 +148,35 @@ export class InlineUserbar extends HTMLElement {
     if (!this.targetElement) return;
     const targetRect = this.targetElement.getBoundingClientRect();
 
-    // Compute position relative to offsetParent, since position:absolute
-    // is resolved against the nearest positioned ancestor, not the viewport.
-    const offsetParent = this.offsetParent as HTMLElement | null;
-    const parentRect = offsetParent
-      ? offsetParent.getBoundingClientRect()
-      : { top: 0, left: 0 };
+    const isRTL = getComputedStyle(this).direction === 'rtl';
+    const parent = this.offsetParent as HTMLElement | null;
 
+    let top = -window.scrollY;
+    let left = -window.scrollX;
+    let width = document.documentElement.clientWidth;
+    if (
+      parent &&
+      (parent !== document.body ||
+        bodyIsContainingBlock(getComputedStyle(parent)))
+    ) {
+      // Absolute offsets start at the padding edge, in scrolled coordinates.
+      const rect = parent.getBoundingClientRect();
+      top = rect.top + parent.clientTop - parent.scrollTop;
+      left = rect.left + parent.clientLeft - parent.scrollLeft;
+      width = parent.clientWidth;
+    }
+
+    // The host inherits direction from the page, but the shadow stylesheet
+    // defaults its translation factor to 1 even on right-to-left pages.
+    this.style.setProperty('--w-direction-factor', isRTL ? '-1' : '1');
     this.style.setProperty(
       '--inline-userbar-top',
-      `${targetRect.bottom - parentRect.top}px`,
+      `${targetRect.bottom - top}px`,
     );
-    this.style.setProperty(
-      '--inline-userbar-inline-start',
-      `${targetRect.right - parentRect.left}px`,
-    );
+    const inlineStart = isRTL
+      ? left + width - targetRect.left
+      : targetRect.right - left;
+    this.style.setProperty('--inline-userbar-inline-start', `${inlineStart}px`);
   }
 
   /**
