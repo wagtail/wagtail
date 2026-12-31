@@ -103,6 +103,28 @@ export class Userbar extends HTMLElement {
     button:not([disabled]),
     input:not([disabled])`;
 
+    /**
+     * Reset all focusable menu items to `tabIndex = -1`
+     */
+    const resetItemsTabIndex = () => {
+      listItems.forEach((listItem) => {
+        (listItem.firstElementChild as HTMLElement).tabIndex = -1;
+      });
+    };
+
+    let focusTimer: number | undefined;
+
+    // Wait for opening transitions, but move between visible items immediately.
+    // Otherwise a second key press can start from the previous item again.
+    const moveFocus = (callback: () => void, delay: number) => {
+      window.clearTimeout(focusTimer);
+      if (list.contains(shadowRoot.activeElement)) {
+        callback();
+      } else {
+        focusTimer = window.setTimeout(callback, delay);
+      }
+    };
+
     const showUserbar = (shouldFocus: boolean) => {
       userbar.classList.add(isActiveClass);
       trigger.setAttribute('aria-expanded', 'true');
@@ -115,23 +137,15 @@ export class Userbar extends HTMLElement {
       // eslint-disable-next-line @typescript-eslint/no-use-before-define
       userbar.addEventListener('keydown', handleUserbarItemsKeyDown, false);
 
-      /*
-      The userbar has role=menu which means that the first link should be focused on popup
-      For weird reasons shifting focus only works after some amount of delay
-      Which is why we are forced to use setTimeout
-      */
-      if (shouldFocus) {
-        // Find the first focusable element (if any) and focus it
-        if (list.querySelector(focusableItemSelector)) {
-          setTimeout(() => {
-            // eslint-disable-next-line @typescript-eslint/no-use-before-define
-            setFocusToFirstItem();
-          }, 300); // Less than 300ms doesn't seem to work
-        }
+      if (shouldFocus && list.querySelector(focusableItemSelector)) {
+        // eslint-disable-next-line @typescript-eslint/no-use-before-define
+        moveFocus(setFocusToFirstItem, 300);
       }
     };
 
     const hideUserbar = () => {
+      window.clearTimeout(focusTimer);
+      resetItemsTabIndex();
       userbar.classList.remove(isActiveClass);
       trigger.setAttribute('aria-expanded', 'false');
       // eslint-disable-next-line @typescript-eslint/no-use-before-define
@@ -158,29 +172,14 @@ export class Userbar extends HTMLElement {
       shadowRoot.activeElement.closest('.w-userbar-nav');
 
     /**
-     * Reset all focusable menu items to `tabIndex = -1`
-     */
-    const resetItemsTabIndex = () => {
-      listItems.forEach((listItem) => {
-        (listItem.firstElementChild as HTMLElement).tabIndex = -1;
-      });
-    };
-
-    /**
      * Focus element using a roving tab index
      */
     const focusElement = (el: HTMLElement) => {
       resetItemsTabIndex();
       el.tabIndex = 0;
-      setTimeout(() => {
+      moveFocus(() => {
         el.focus();
       }, 100); // Workaround, changing focus only works after a timeout
-    };
-
-    const setFocusToTrigger = () => {
-      if (!trigger) return;
-      setTimeout(() => trigger.focus(), 300);
-      resetItemsTabIndex();
     };
 
     const setFocusToFirstItem = () => {
@@ -198,9 +197,9 @@ export class Userbar extends HTMLElement {
     };
 
     const setFocusToNextItem = () => {
+      const current = shadowRoot.activeElement;
       listItems.forEach((element, idx) => {
-        // Check which item is currently focused
-        if (element.firstElementChild === shadowRoot.activeElement) {
+        if (element.firstElementChild === current) {
           if (idx + 1 < listItems.length) {
             focusElement(listItems[idx + 1].firstElementChild as HTMLElement);
           } else {
@@ -212,9 +211,9 @@ export class Userbar extends HTMLElement {
     };
 
     const setFocusToPreviousItem = () => {
+      const current = shadowRoot.activeElement;
       listItems.forEach((element, idx) => {
-        // Check which item is currently focused
-        if (element.firstElementChild === shadowRoot.activeElement) {
+        if (element.firstElementChild === current) {
           if (idx > 0) {
             focusElement(listItems[idx - 1].firstElementChild as HTMLElement);
           } else {
@@ -237,7 +236,7 @@ export class Userbar extends HTMLElement {
       if (trigger.getAttribute('aria-expanded') === 'true') {
         if (event.key === 'Escape') {
           hideUserbar();
-          setFocusToTrigger();
+          trigger.focus();
           return false;
         }
 
@@ -269,15 +268,15 @@ export class Userbar extends HTMLElement {
     };
 
     const handleFocusChange = (event: FocusEvent) => {
-      // Is the focus is still in the menu? If so, don't to anything
+      // Tabbing out of the trigger can precede the delayed first focus.
+      const next = event.relatedTarget;
       if (
-        !event.relatedTarget ||
-        (event.relatedTarget as HTMLElement).closest('.w-userbar-nav')
+        !next ||
+        next === trigger ||
+        (next instanceof Node && list.contains(next))
       ) {
         return;
       }
-      // List items not in focus - the menu should close
-      resetItemsTabIndex();
       hideUserbar();
     };
 
@@ -298,7 +297,7 @@ export class Userbar extends HTMLElement {
 
             // Workaround for focus bug
             // Needs extra delay to account for the userbar open animation. Otherwise won't focus properly.
-            setTimeout(() => setFocusToLastItem(), 300);
+            moveFocus(setFocusToLastItem, 300);
             break;
           case 'ArrowDown':
             event.preventDefault();
@@ -306,7 +305,7 @@ export class Userbar extends HTMLElement {
 
             // Workaround for focus bug
             // Needs extra delay to account for the userbar open animation. Otherwise won't focus properly.
-            setTimeout(() => setFocusToFirstItem(), 300);
+            moveFocus(setFocusToFirstItem, 300);
             break;
           default:
             break;
@@ -329,7 +328,14 @@ export class Userbar extends HTMLElement {
 
     // Handle keyboard events on the trigger
     userbar.addEventListener('keydown', handleTriggerKeyDown);
+    trigger.addEventListener('focusout', handleFocusChange);
     list.addEventListener('focusout', handleFocusChange);
+
+    // Scroll containers can become tab stops while all menu items are
+    // still at -1. Leave the tab stop to the active item.
+    if (!list.hasAttribute('tabindex')) {
+      list.tabIndex = -1;
+    }
 
     // On initialisation, all menu items should be disabled for roving tab index
     resetItemsTabIndex();
