@@ -264,6 +264,81 @@ class TestPageHeaderButtonsHooks(TestButtonsHooks):
 
         self.assertContains(response, "Another useless header button")
 
+    def test_construct_page_header_buttons(self):
+        calls = []
+
+        def remove_delete_button(buttons, page, user, view_name, next_url=None):
+            calls.append(
+                {
+                    "labels": [button.label for button in buttons],
+                    "page": page,
+                    "user": user,
+                    "view_name": view_name,
+                    "next_url": next_url,
+                }
+            )
+            buttons[:] = [button for button in buttons if button.label != "Delete"]
+
+        edit_url = reverse("wagtailadmin_pages:edit", args=(self.child_page.id,))
+        delete_url = reverse("wagtailadmin_pages:delete", args=(self.child_page.id,))
+
+        # Without the hook, the delete button is in the header dropdown
+        response = self.client.get(edit_url)
+        soup = self.get_soup(response.content)
+        dropdown = soup.select_one(".w-slim-header .w-dropdown")
+        self.assertIsNotNone(dropdown.select_one(f'a[href^="{delete_url}"]'))
+
+        with hooks.register_temporarily(
+            "construct_page_header_buttons", remove_delete_button
+        ):
+            response = self.client.get(edit_url)
+
+        self.assertEqual(response.status_code, 200)
+        soup = self.get_soup(response.content)
+        dropdown = soup.select_one(".w-slim-header .w-dropdown")
+        self.assertIsNone(dropdown.select_one(f'a[href^="{delete_url}"]'))
+        # Other buttons are left in place
+        self.assertIsNotNone(
+            dropdown.select_one(
+                f'a[href^="{reverse("wagtailadmin_pages:copy", args=(self.child_page.id,))}"]'
+            )
+        )
+
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]["page"].id, self.child_page.id)
+        self.assertEqual(calls[0]["user"], self.user)
+        self.assertEqual(calls[0]["view_name"], "edit")
+        self.assertEqual(calls[0]["next_url"], edit_url)
+        # The hook receives the buttons in the order they are displayed
+        self.assertIn("Delete", calls[0]["labels"])
+        self.assertLess(
+            calls[0]["labels"].index("Move"), calls[0]["labels"].index("Delete")
+        )
+
+    def test_construct_page_header_buttons_on_index_view(self):
+        def modify_buttons(buttons, page, user, view_name, next_url=None):
+            if view_name != "index":
+                raise ValueError("expected view_name to be 'index'")
+            for button in buttons:
+                if button.label == "Delete":
+                    button.label = "Bin this page"
+
+        with hooks.register_temporarily(
+            "construct_page_header_buttons", modify_buttons
+        ):
+            response = self.client.get(
+                reverse("wagtailadmin_explore", args=(self.child_page.id,))
+            )
+
+        self.assertEqual(response.status_code, 200)
+        soup = self.get_soup(response.content)
+        delete_url = reverse("wagtailadmin_pages:delete", args=(self.child_page.id,))
+        delete_button = soup.select_one(
+            f'.w-slim-header .w-dropdown a[href^="{delete_url}"]'
+        )
+        self.assertIsNotNone(delete_button)
+        self.assertEqual(delete_button.get_text(strip=True), "Bin this page")
+
     def test_hide_dropdown_on_breadcrumbs_open_and_close(self):
         response = self.client.get(
             reverse("wagtailadmin_pages:edit", args=(self.root_page.id,))
