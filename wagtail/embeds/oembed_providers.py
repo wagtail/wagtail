@@ -474,6 +474,13 @@ smugmug = {
 }
 
 
+songcards = {
+    "endpoint": "https://api.songcards.io/ninja/oembed",
+    "urls": [
+        r"^https://(?:www\.)?songcards\.io/cards/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/?$",
+    ],
+}
+
 soundcloud = {
     "endpoint": "https://soundcloud.com/oembed",
     "urls": [
@@ -712,6 +719,7 @@ all_providers = [
     skitch,
     slideshare,
     smugmug,
+    songcards,
     soundcloud,
     speakerdeck,
     spotify,
