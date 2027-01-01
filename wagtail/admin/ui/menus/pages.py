@@ -62,4 +62,10 @@ def get_page_header_buttons(page, user, next_url, view_name):
                 buttons.append(Button.from_menu_item(button))
         elif button.show:
             buttons.append(button)
+
+    buttons.sort()
+
+    for hook in hooks.get_hooks("construct_page_header_buttons"):
+        hook(buttons, page=page, user=user, view_name=view_name, next_url=next_url)
+
     return buttons

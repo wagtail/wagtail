@@ -643,6 +643,47 @@ The arguments passed to the hook are as follows:
 
 The `priority` argument controls the order the buttons are displayed in the dropdown. Buttons are ordered from low to high priority, so a button with `priority=10` will be displayed before a button with `priority=60`.
 
+(construct_page_header_buttons)=
+
+### `construct_page_header_buttons`
+
+```{versionadded} 8.2
+The `construct_page_header_buttons` hook was added.
+```
+
+Modify the final list of buttons in the secondary dropdown menu in the page header. The callable passed to this hook receives the list of `Button` objects registered through [`register_page_header_buttons`](register_page_header_buttons), sorted by priority, and should modify the list in-place.
+
+This example will remove the "Delete" button from the page header on the edit view:
+
+```python
+from django.urls import reverse
+
+from wagtail import hooks
+
+
+@hooks.register("construct_page_header_buttons")
+def remove_delete_button(buttons, page, user, view_name, next_url=None):
+    if view_name == "edit":
+        delete_url = reverse("wagtailadmin_pages:delete", args=[page.id])
+        buttons[:] = [
+            button
+            for button in buttons
+            if not (button.url or "").startswith(delete_url)
+        ]
+```
+
+The arguments passed to the hook are as follows:
+
+- `buttons` - the list of `Button` objects to be displayed
+- `page` - the page object the buttons are generated for
+- `user` - the logged-in user
+- `view_name` - either `index` or `edit`, depending on whether the buttons are being generated for the page listing or edit view
+- `next_url` - the URL that the linked actions should redirect back to on completion of the action, if the view supports it
+
+Buttons are sorted by their `priority` again when the menu is rendered, so to change the order of a button, change its `priority` rather than its position in the list.
+
+Removing a button only hides it from the menu. It does not prevent a user with the relevant permission from accessing the view it links to.
+
 ## Editor workflow
 
 Hooks for customizing the way users are directed through the process of creating page content.
