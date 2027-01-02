@@ -745,7 +745,7 @@ class PageCopyForTranslationSchema(Schema):
     summary="Copy page for translation",
     operation_id="pages_actions_copy_for_translation",
 )
-@require_any_permission(Page, ("add",))
+@require_any_permission(Page, ("add", "change"))
 def copy_for_translation(
     request: HttpRequest,
     page_id: PositiveInt,
