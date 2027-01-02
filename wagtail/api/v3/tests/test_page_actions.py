@@ -1072,6 +1072,16 @@ class TestV3PageCopyForTranslation(TestV3PageActionsBase):
         response = self.post(page, {"locale": "fr"})
         self.assert_problem_response(response, status_code=403)
 
+    def test_change_only_with_submit_translation_can_copy(self):
+        user = self.login_with_permissions(Page.PERMISSION_CODENAMES.CHANGE)
+        self.grant_submit_translation(user)
+        self.home_page.copy_for_translation(self.french)
+        page = self.add_simple_page(self.home_page, title="Src", slug="src")
+
+        response = self.post(page, {"locale": "fr"})
+
+        self.assertEqual(response.status_code, 201)
+
     def test_copy_for_translation(self):
         user = self.login_with_permissions(
             Page.PERMISSION_CODENAMES.ADD, Page.PERMISSION_CODENAMES.CHANGE
